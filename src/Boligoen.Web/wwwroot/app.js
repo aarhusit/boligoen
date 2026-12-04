@@ -85,6 +85,9 @@ function update(fit) {
 
 const color = d => d.short ? KIND.short[1] : d.rows.some(r => r.kinds.includes('ledig')) ? KIND.ledig[1] : KIND.tidsbegr[1];
 
+const planLinks = r => (r.floorPlans || []).filter(u => /^https:\/\/boligoen\.dk\/Media\//.test(u))
+  .map((u, i, a) => `<br><a class="plan" href="${esc(u)}" target="_blank" rel="noopener">Plantegning${a.length > 1 ? ' ' + (i + 1) : ''} (${/\.pdf$/i.test(u) ? 'PDF' : 'billede'})</a>`).join('');
+
 function renderList() {
   if (!deps.length) { $('list').innerHTML = '<div class="empty">Ingen lejemål passer til filtrene.</div>'; return; }
   $('list').innerHTML = deps.map(d => `<article class="card${d.key === sel ? ' on' : ''}" data-k="${esc(d.key)}">
@@ -92,7 +95,7 @@ function renderList() {
     <h3>${esc(d.name)}</h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
     ${d.rows.sort((a, b) => a.rent - b.rent).map(r => `<div class="ten">
       <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}</div><div class="p">${kr(r.rent)}</div>
-      <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}</div>
+      <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}${planLinks(r)}</div>
       <div class="p d">netto ${kr(r.rentNet)}<br>dep. ${kr(r.deposit)}</div></div>`).join('')}
     ${d.pets ? `<div class="meta" style="margin-top:6px">Husdyr: ${esc(d.pets)}</div>` : ''}
     ${d.url ? `<div style="margin-top:6px"><a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a></div>` : ''}</article>`).join('');
