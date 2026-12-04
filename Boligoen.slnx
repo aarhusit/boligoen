@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Boligoen.Cli/Boligoen.Cli.csproj" />
+    <Project Path="src/Boligoen.Client/Boligoen.Client.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Boligoen.Client.Tests/Boligoen.Client.Tests.csproj" />
+  </Folder>
+</Solution>
