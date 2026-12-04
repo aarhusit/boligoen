@@ -32,6 +32,7 @@ public class ListingsTests
         Assert.Equal(("167_311_252", "2_167_311", 55.41, 10.42), (l.Id, l.ButtonKey, l.Lat!.Value, l.Lng!.Value));
         Assert.Equal(("5000", "Odense C", "Asser Rigs Vej 12, 3. 3"), (l.Zip, l.City, l.Address));
         Assert.Equal(["ledig"], l.Kinds);
+        Assert.Equal((167, "Civica", 311, 252), (l.CompanyNo, l.Company, l.DepartmentNo, l.TenancyNo));
         Assert.Null(l.LimitedUntil);
         Assert.True(l.Elevator);
         Assert.Equal(["https://boligoen.dk/Media/BoligExtra/Floorplans/167/311/252/01%20311.pdf"], l.FloorPlans);

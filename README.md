@@ -40,6 +40,10 @@ dotnet run -- --json    # JSON
 
 Environment variables `Boligoen__Username` / `Boligoen__Password` work too.
 
+## Ids
+
+A tenancy id is `{CompanyNo}_{DepartmentNo}_{TenancyNo}`, e.g. `167_311_252`: housing company 167 (Civica), department 311, tenancy 252. A department key is the first two parts. Company names come from the site's own `SetCompanyName` helper (`/BoligExtra/Scripts/jsrender.extensions.js`) and live in `Companies.cs`.
+
 ## How it talks to the site
 
 1. `GET /` and read the `ufprt` anti-forgery token from the login form.
