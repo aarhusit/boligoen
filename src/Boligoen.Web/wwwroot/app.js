@@ -1,0 +1,147 @@
+'use strict';
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kr = n => Math.round(n).toLocaleString('da-DK') + ' kr';
+const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
+
+let rows = [], short = [], deps = [], sel = null;
+const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
+
+const map = L.map('map', { zoomControl: true }).setView([55.33, 10.3], 9);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+async function load(refresh) {
+  $('sub').textContent = 'Henter fra boligøen.dk…';
+  try {
+    const r = await fetch('api/listings' + (refresh ? '?refresh=true' : ''));
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    init(await r.json());
+  } catch (e) {
+    $('sub').textContent = 'Kunne ikke hente data: ' + e.message;
+    if (!rows.length) $('list').innerHTML = '<div class="empty">Ingen data. Prøv "Hent igen".</div>';
+  }
+}
+
+function init(d) {
+  rows = d.listings; short = d.shortWait;
+  const t = new Date(d.updated).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' });
+  $('sub').textContent = `${d.departmentsSearched} afdelinger søgt på boligøen.dk, opdateret ${t}`;
+
+  const types = [...new Set(rows.map(r => r.type))].sort();
+  if (!st.types.size) types.forEach(x => st.types.add(x));
+  $('fType').innerHTML = types.map(x => `<button type="button" class="chip" aria-pressed="${st.types.has(x)}" data-t="${esc(x)}">${esc(x)}</button>`).join('');
+  $('fKind').innerHTML = Object.entries(KIND).map(([k, [l, c]]) => `<button type="button" class="chip" aria-pressed="${st.kinds.has(k)}" data-k="${k}"><i style="background:${c}"></i>${l}</button>`).join('');
+
+  const names = {};
+  [...rows, ...short].forEach(r => { if (r.zip && (!names[r.zip] || r.city.length > names[r.zip].length)) names[r.zip] = r.city; });
+  const cur = $('fArea').value;
+  $('fArea').innerHTML = '<option value="">Hele Fyn</option>' + Object.keys(names).sort().map(z => `<option value="${z}">${z} ${esc(names[z])}</option>`).join('');
+  $('fArea').value = cur;
+
+  setMax('fRent', Math.max(2000, ...rows.map(r => r.rent)), 250);
+  setMax('fDep', Math.max(1000, ...rows.map(r => r.deposit)), 1000);
+  update(true);
+}
+
+function setMax(id, v, step) {
+  const el = $(id), atMax = +el.value >= +el.max;
+  el.max = Math.ceil(v / step) * step;
+  if (atMax) el.value = el.max;
+}
+
+function filtered() {
+  const rooms = +$('fRooms').value, sqm = +$('fSqm').value, rent = +$('fRent').value, dep = +$('fDep').value;
+  const area = $('fArea').value, elev = $('fElev').checked, perm = $('fPerm').checked;
+  const mv = $('fMove').value ? new Date($('fMove').value + 'T00:00') : null;
+  return rows.filter(r => r.kinds.some(k => st.kinds.has(k)) && st.types.has(r.type)
+    && r.rooms >= rooms && r.sqm >= sqm && r.rent <= rent && r.deposit <= dep
+    && (!area || r.zip === area) && (!elev || r.elevator) && (!perm || !r.limitedUntil)
+    && (!mv || !pd(r.moveIn) || pd(r.moveIn) <= mv));
+}
+
+function update(fit) {
+  $('oRooms').textContent = $('fRooms').value == 1 ? 'alle' : $('fRooms').value;
+  $('oSqm').textContent = $('fSqm').value + ' m²';
+  $('oRent').textContent = kr(+$('fRent').value);
+  $('oDep').textContent = kr(+$('fDep').value);
+
+  const f = filtered(), g = {}, area = $('fArea').value;
+  f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, pets: r.pets, rows: [] }).rows.push(r));
+  deps = Object.values(g);
+  if (st.kinds.has('short'))
+    short.filter(s => !area || s.zip === area).forEach(s => deps.push({ key: s.departmentKey, name: s.department, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, short: true, rows: [] }));
+  const cheapest = d => d.rows.length ? Math.min(...d.rows.map(r => r.rent)) : Infinity;
+  deps.sort((a, b) => cheapest(a) - cheapest(b));
+
+  $('nTen').textContent = f.length;
+  $('nDep').textContent = deps.length;
+  $('minRent').textContent = f.length ? kr(Math.min(...f.map(r => r.rent))) : '–';
+  $('active').textContent = `(${f.length} af ${rows.length})`;
+  renderList(); renderMap(fit);
+}
+
+const color = d => d.short ? KIND.short[1] : d.rows.some(r => r.kinds.includes('ledig')) ? KIND.ledig[1] : KIND.tidsbegr[1];
+
+function renderList() {
+  if (!deps.length) { $('list').innerHTML = '<div class="empty">Ingen lejemål passer til filtrene.</div>'; return; }
+  $('list').innerHTML = deps.map(d => `<article class="card${d.key === sel ? ' on' : ''}" data-k="${esc(d.key)}">
+    <h3>${esc(d.name)}</h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
+    ${d.rows.sort((a, b) => a.rent - b.rent).map(r => `<div class="ten">
+      <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}</div><div class="p">${kr(r.rent)}</div>
+      <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}</div>
+      <div class="p d">netto ${kr(r.rentNet)}<br>dep. ${kr(r.deposit)}</div></div>`).join('')}
+    ${d.pets ? `<div class="meta" style="margin-top:6px">Husdyr: ${esc(d.pets)}</div>` : ''}
+    ${d.url ? `<div style="margin-top:6px"><a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a></div>` : ''}</article>`).join('');
+}
+
+function renderMap(fit) {
+  layer.clearLayers();
+  const pts = [];
+  deps.filter(d => d.lat && d.lng).forEach(d => {
+    const on = d.key === sel;
+    const m = L.circleMarker([d.lat, d.lng], { radius: 7 + Math.sqrt(Math.max(1, d.rows.length)) * 3, color: on ? '#000' : '#fff', weight: on ? 3 : 1.5, fillColor: color(d), fillOpacity: .9 })
+      .bindTooltip(`${esc(d.name)}${d.rows.length ? ` · ${d.rows.length} lejemål fra ${kr(Math.min(...d.rows.map(r => r.rent)))}` : ' · kort ventetid'}`)
+      .on('click', () => pick(d.key, true));
+    m.addTo(layer); pts.push([d.lat, d.lng]);
+  });
+  if (fit && pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 13 });
+}
+
+function pick(k, scroll) {
+  sel = sel === k ? null : k;
+  renderList(); renderMap(false);
+  if (sel && scroll) document.querySelector(`.card[data-k="${CSS.escape(k)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+$('list').addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const c = e.target.closest('.card'); if (!c) return;
+  pick(c.dataset.k, false);
+  const d = deps.find(x => x.key === c.dataset.k);
+  if (sel && d?.lat) { map.setView([d.lat, d.lng], Math.max(map.getZoom(), 14)); if (innerWidth <= 820) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+});
+$('filters').addEventListener('input', () => update(true));
+$('filters').addEventListener('submit', e => e.preventDefault());
+for (const [id, key, attr] of [['fKind', 'kinds', 'k'], ['fType', 'types', 't']])
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const v = b.dataset[attr], s = st[key];
+    s.has(v) ? s.delete(v) : s.add(v);
+    b.setAttribute('aria-pressed', s.has(v)); update(true);
+  });
+$('reset').onclick = () => {
+  ['fRooms', 'fSqm'].forEach(i => $(i).value = $(i).min);
+  ['fRent', 'fDep'].forEach(i => $(i).value = $(i).max);
+  $('fArea').value = ''; $('fMove').value = ''; $('fElev').checked = $('fPerm').checked = false;
+  st.kinds = new Set(Object.keys(KIND)); st.types = new Set(rows.map(r => r.type));
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', 'true'));
+  update(true);
+};
+$('refresh').onclick = () => load(true);
+if (matchMedia('(max-width:820px)').matches) $('filtersWrap').open = false;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+load(false);
+}

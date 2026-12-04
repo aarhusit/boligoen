@@ -12,7 +12,18 @@ public sealed record Department(
     bool ShortWaittime,
     bool FlexibleRenting,
     bool FocusDepartment,
+    MapPoint? MapData,
+    IReadOnlyList<DepartmentText>? DepartmentTexts,
     IReadOnlyList<TenancyRenderGroup>? TenancyRenderGroups);
+
+/// <summary>Department location. The site stores latitude in X and longitude in Y.</summary>
+public sealed record MapPoint(double X, double Y)
+{
+    public double Lat => X;
+    public double Lng => Y;
+}
+
+public sealed record DepartmentText(string? Headline, string? Text);
 
 /// <summary>One apartment-type block in a department (the row that carries the "Vis ledige lejemål" button).</summary>
 public sealed record TenancyRenderGroup(
@@ -37,6 +48,7 @@ public sealed record Tenancy(
     decimal RentGross,
     decimal RentNet,
     bool Available,
+    bool Elevator,
     bool IsOnWaitingList,
     bool NoSignUp,
     string? RelocationDateAsString,

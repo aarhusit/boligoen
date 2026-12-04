@@ -10,7 +10,26 @@ It reports three kinds of markings:
 | `tidsbegrænsede` | button **Vis tidsbegrænsede lejemål** (`HasAvaliableTimeLimited`) |
 | `kort ventetid` | department flagged `ShortWaittime` (turn off with `--no-short-waittime`) |
 
-## Run
+## PWA (map + filters)
+
+`src/Boligoen.Web` is a .NET 10 minimal API that serves a small PWA: a Leaflet/OpenStreetMap map of the departments plus filters on marking, type, rooms, size, rent, deposit, postcode, move-in date and elevator.
+
+- `GET /api/listings` returns the flattened snapshot (cached for `Boligoen__RefreshMinutes`, default 15). `?refresh=true` forces a new login, at most once a minute.
+- `GET /health` for health checks.
+
+### Deploy (Docker / Coolify)
+
+Build from the repo root `Dockerfile` (port 8080) and set:
+
+| Env var | Value |
+|---|---|
+| `Boligoen__Username` | brugernummer or e-mail on boligoen.dk |
+| `Boligoen__Password` | password |
+| `Boligoen__RefreshMinutes` | optional, default 15 |
+
+Locally: `dotnet user-secrets set Boligoen:Username ... --project src/Boligoen.Web` and `dotnet run --project src/Boligoen.Web`.
+
+## CLI
 
 ```bash
 cd src/Boligoen.Cli

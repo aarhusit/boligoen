@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ledige lejemål på Fyn</title>
+<meta name="description" content="Ledige og tidsbegrænsede lejemål fra boligøen.dk på et kort.">
+<meta name="theme-color" content="#16865a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="band">
+  <div class="top">
+    <div>
+      <h1>Ledige lejemål på Fyn</h1>
+      <p class="sub" id="sub">Henter fra boligøen.dk…</p>
+    </div>
+    <div class="figs">
+      <div><b id="nTen">–</b><span>lejemål</span></div>
+      <div><b id="nDep">–</b><span>afdelinger</span></div>
+      <div><b id="minRent">–</b><span>laveste husleje</span></div>
+    </div>
+  </div>
+  <details class="filters-wrap" id="filtersWrap" open>
+    <summary>Filtre <span id="active"></span></summary>
+    <form class="filters" id="filters" autocomplete="off">
+      <div class="f"><span class="lab">Markering</span><div class="chips" id="fKind"></div></div>
+      <div class="f"><span class="lab">Boligtype</span><div class="chips" id="fType"></div></div>
+      <div class="f"><label for="fRooms">Værelser mindst <output id="oRooms"></output></label><input type="range" id="fRooms" min="1" max="5" step="1" value="1"></div>
+      <div class="f"><label for="fSqm">Areal mindst <output id="oSqm"></output></label><input type="range" id="fSqm" min="20" max="120" step="5" value="20"></div>
+      <div class="f"><label for="fRent">Husleje højst <output id="oRent"></output></label><input type="range" id="fRent" min="2000" max="12000" step="250" value="12000"></div>
+      <div class="f"><label for="fDep">Depositum højst <output id="oDep"></output></label><input type="range" id="fDep" min="0" max="40000" step="1000" value="40000"></div>
+      <div class="f"><label for="fArea">Postnummer</label><select id="fArea"><option value="">Hele Fyn</option></select></div>
+      <div class="f"><label for="fMove">Indflytning senest</label><input type="date" id="fMove">
+        <label class="chk"><input type="checkbox" id="fElev"> Kun med elevator</label>
+        <label class="chk"><input type="checkbox" id="fPerm"> Skjul lejemål med slutdato</label></div>
+      <div class="f actions"><button class="btn" id="reset" type="button">Nulstil</button><button class="btn" id="refresh" type="button">Hent igen</button></div>
+    </form>
+  </details>
+</header>
+
+<main class="band main">
+  <div class="mapwrap"><div id="map" aria-label="Kort med ledige lejemål"></div>
+    <div class="legend"><span><i class="c-free"></i>Ledig</span><span><i class="c-lim"></i>Tidsbegrænset</span><span><i class="c-short"></i>Kort ventetid</span></div>
+  </div>
+  <div class="list" id="list"><div class="empty">Henter data…</div></div>
+</main>
+<footer class="band foot">Data fra boligøen.dk. Nålen sidder ved afdelingens adresse, ikke det enkelte lejemål. Kort © OpenStreetMap-bidragydere.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
