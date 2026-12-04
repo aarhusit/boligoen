@@ -106,3 +106,24 @@ public sealed record WaitlistEntry(
     string? DepartmentName,
     string? Address,
     string? ZipCity);
+
+/// <summary>A housing offer to the member (/umbraco/api/offers/getofferlist).</summary>
+public sealed record Offer(
+    int CompanyNo,
+    int DepartmentNo,
+    int TenancyNo,
+    DateTime? DateAvailable,
+    DateTime? OfferDate,
+    DateTime? AnswerDate,
+    string? DepartmentName,
+    string? CompanyName,
+    string? Address,
+    string? Location,
+    string? TenancyFloorPlan,
+    int OfferState,
+    OfferTenancy? Tenancy);
+
+public sealed record OfferTenancy(int Rooms, int BbrSqm, decimal Deposit, decimal RentNet, string? ZipCity, IReadOnlyList<RentLine>? Rents);
+
+/// <summary>Rent breakdown. Fields 1-10 are the monthly lines (rent, heating, water, ...); 11-20 repeat them for another period.</summary>
+public sealed record RentLine(string? Text, int Field, decimal Value);

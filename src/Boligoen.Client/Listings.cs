@@ -41,12 +41,25 @@ public sealed record WaitlistItem(string Key, string DepartmentKey, string Depar
 /// <summary>A department flagged "kort ventetid" (no individual tenancies are listed for those).</summary>
 public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
 
-public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait, IReadOnlyList<WaitlistItem> Waitlist);
+public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait, IReadOnlyList<WaitlistItem> Waitlist, IReadOnlyList<OfferItem> Offers);
+
+/// <summary>A housing offer, flattened for the UI. Dates are yyyy-MM-dd, AnswerBy is local time as given by the site.</summary>
+public sealed record OfferItem(
+    string Key, string DepartmentKey, string Department, string? Company, string Address, string Zip, string City,
+    int Rooms, int Sqm, decimal RentNet, decimal RentTotal, decimal Deposit,
+    string? AvailableFrom, string? OfferDate, DateTime? AnswerBy, int State,
+    string? FloorPlan, string? Image, double? Lat, double? Lng);
 
 public static partial class Listings
 {
-    public static ListingSnapshot Build(IReadOnlyList<Department> departments, DateTimeOffset updated, IReadOnlyList<WaitlistDepartment>? waitlist = null)
+    public static ListingSnapshot Build(IReadOnlyList<Department> departments, DateTimeOffset updated, IReadOnlyList<WaitlistDepartment>? waitlist = null, IReadOnlyList<Offer>? offers = null)
     {
+        var byKey = departments.DistinctBy(d => d.Key).ToDictionary(d => d.Key);
+        var offerItems = (offers ?? [])
+            .OrderBy(o => o.AnswerDate ?? DateTime.MaxValue)
+            .Select(o => ToOffer(o, byKey.GetValueOrDefault($"{o.CompanyNo}_{o.DepartmentNo}")))
+            .ToList();
+
         var wishes = (waitlist ?? [])
             .SelectMany(d => d.WaitlistRenderGroups ?? [])
             .SelectMany(g => g.DepartmentWaitList ?? [])
@@ -75,7 +88,25 @@ public static partial class Listings
             })
             .ToList();
 
-        return new(updated, departments.Count, listings, shortWait, waitItems);
+        return new(updated, departments.Count, listings, shortWait, waitItems, offerItems);
+    }
+
+    private static OfferItem ToOffer(Offer o, Department? d)
+    {
+        var t = o.Tenancy;
+        var (zip, city) = SplitZip(t?.ZipCity ?? d?.ZipCity);
+        // Monthly total = the first block of rent lines (rent + heating + water + ...).
+        var lines = (t?.Rents ?? []).Where(r => r.Field is >= 1 and <= 10).ToList();
+        var total = lines.Count > 0 ? lines.Sum(r => r.Value) : t?.RentNet ?? 0;
+        static string? Day(DateTime? x) => x?.ToString("yyyy-MM-dd");
+
+        return new(
+            $"{o.CompanyNo}_{o.DepartmentNo}_{o.TenancyNo}", $"{o.CompanyNo}_{o.DepartmentNo}",
+            Clean(o.DepartmentName ?? d?.Name), NullIfEmpty(Clean(o.CompanyName)),
+            Clean($"{o.Address} {o.Location}"), zip, city,
+            t?.Rooms ?? 0, t?.BbrSqm ?? 0, t?.RentNet ?? 0, total, t?.Deposit ?? 0,
+            Day(o.DateAvailable), Day(o.OfferDate), o.AnswerDate, o.OfferState,
+            MediaUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng);
     }
 
     internal static QueuePosition? FindQueue(Tenancy t, IReadOnlyList<WaitlistEntry> wishes)

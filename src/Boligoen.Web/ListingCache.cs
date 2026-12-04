@@ -42,7 +42,16 @@ public sealed class ListingCache(IOptions<BoligoenOptions> options, TimeProvider
             {
                 log.LogWarning(ex, "Waiting list could not be fetched; showing listings without queue numbers");
             }
-            _snapshot = Listings.Build(departments, time.GetUtcNow(), waitlist);
+            IReadOnlyList<Offer> offers = [];
+            try
+            {
+                offers = await client.GetOffersAsync(ct);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
+            {
+                log.LogWarning(ex, "Offers could not be fetched");
+            }
+            _snapshot = Listings.Build(departments, time.GetUtcNow(), waitlist, offers);
             log.LogInformation("Refreshed: {Departments} departments, {Listings} free tenancies", departments.Count, _snapshot.Listings.Count);
             return _snapshot;
         }

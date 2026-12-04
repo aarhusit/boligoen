@@ -41,3 +41,29 @@ public class QueueTests
         Assert.Equal(("167_14", "5240", "Odense NØ", 7), (snap.Waitlist[0].DepartmentKey, snap.Waitlist[0].Zip, snap.Waitlist[0].City, snap.Waitlist[0].Number));
     }
 }
+
+public class OfferTests
+{
+    [Fact]
+    public void Offer_gets_monthly_total_floor_plan_and_department_location()
+    {
+        var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var deps = JsonSerializer.Deserialize<List<Department>>("""
+            [ { "CompanyNo": 167, "DepartmentNo": 320, "Key": "167_320", "Name": "Ejerslykke afd. 320", "ZipCity": "5230 Odense M", "MapData": { "X": 55.37, "Y": 10.43 } } ]
+            """, web)!;
+        var offers = JsonSerializer.Deserialize<List<Offer>>("""
+            [ { "CompanyNo": 167, "DepartmentNo": 320, "TenancyNo": 264, "DateAvailable": "2027-02-01T00:00:00", "OfferDate": "2026-12-03T00:00:00",
+                "AnswerDate": "2026-12-10T23:59:00", "DepartmentName": "Ejerslykke afd. 320", "CompanyName": "CIVICA", "Address": "Carl Blochs Vej", "Location": "35, 2. mf.",
+                "TenancyFloorPlan": "/Media/BoligExtra/Floorplans/167/320/264/01-320-32005.pdf", "OfferState": 1,
+                "Tenancy": { "Rooms": 1, "BbrSqm": 44, "Deposit": 2368, "RentNet": 2216, "ZipCity": "5230 Odense M",
+                  "Rents": [ { "Field": 1, "Value": 2216 }, { "Field": 4, "Value": 400 }, { "Field": 5, "Value": 200 }, { "Field": 11, "Value": 2368 } ] } } ]
+            """, web)!;
+
+        var o = Assert.Single(Listings.Build(deps, DateTimeOffset.UnixEpoch, null, offers).Offers);
+        Assert.Equal(("167_320_264", "Carl Blochs Vej 35, 2. mf.", "5230", "Odense M"), (o.Key, o.Address, o.Zip, o.City));
+        Assert.Equal((2216m, 2816m, 2368m), (o.RentNet, o.RentTotal, o.Deposit));
+        Assert.Equal(("2027-02-01", "2026-12-03", new DateTime(2026, 12, 10, 23, 59, 0)), (o.AvailableFrom, o.OfferDate, o.AnswerBy!.Value));
+        Assert.Equal("https://boligoen.dk/Media/BoligExtra/Floorplans/167/320/264/01-320-32005.pdf", o.FloorPlan);
+        Assert.Equal((55.37, 10.43), (o.Lat!.Value, o.Lng!.Value));
+    }
+}
