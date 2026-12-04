@@ -57,7 +57,11 @@ public sealed record Tenancy(
     bool NoSignUp,
     string? RelocationDateAsString,
     string? LimitedTimeEndDateAsString,
-    string? TenancyText);
+    string? TenancyText,
+    IReadOnlyList<FloorPlan>? FloorPlans);
+
+/// <summary>Site-relative floor plan (PDF or image), e.g. /Media/BoligExtra/Floorplans/167/11/1418/01-011-1111.pdf.</summary>
+public sealed record FloorPlan(string? Link);
 
 public enum AvailabilityKind
 {

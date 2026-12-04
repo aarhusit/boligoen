@@ -44,6 +44,7 @@ select,input[type=date]{width:100%;font-size:16px;padding:5px 8px;border:1px sol
 .d{color:var(--mute);font-size:13px;font-weight:400}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;color:#fff;margin-right:4px}
 .card a{color:inherit;font-size:13px}
+.card a.plan{color:var(--free);font-weight:600}
 .empty{padding:30px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
 .foot{color:var(--mute);font-size:13px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px))}
 @media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}.mapwrap{position:relative;top:0;height:55svh;min-height:320px}}

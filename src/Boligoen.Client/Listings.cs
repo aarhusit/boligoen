@@ -25,7 +25,8 @@ public sealed record Listing(
     bool Elevator,
     string? Pets,
     string? Url,
-    string? Image);
+    string? Image,
+    IReadOnlyList<string> FloorPlans);
 
 /// <summary>A department flagged "kort ventetid" (no individual tenancies are listed for those).</summary>
 public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
@@ -67,8 +68,15 @@ public static partial class Listings
             t.Elevator,
             NullIfEmpty(Clean(d.DepartmentTexts?.FirstOrDefault(x => x.Headline == "Husdyr")?.Text)),
             SafeUrl(d.WebAddress),
-            ImageUrl(d));
+            ImageUrl(d),
+            [.. (t.FloorPlans ?? []).Select(f => MediaUrl(f.Link)).OfType<string>().Distinct()]);
     }
+
+    /// <summary>Absolute boligoen.dk URL for a site-relative /Media/ path; anything else is dropped.</summary>
+    internal static string? MediaUrl(string? link) =>
+        link?.StartsWith("/Media/", StringComparison.OrdinalIgnoreCase) == true
+            ? new Uri(BoligoenClient.BaseAddress, link).AbsoluteUri
+            : null;
 
     /// <summary>
     /// First department photo, resized by the site's own imagegen.ashx (same URL the site uses, 800 px wide).

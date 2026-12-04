@@ -14,7 +14,8 @@ public class ListingsTests
         "TenancyRenderGroups": [
           { "ApartmentType": 2, "ApartmentTypeText": "Lejligheder", "HasAvaliable": true, "HasAvaliableTimeLimited": false,
             "Tenancies": [
-              { "TenancyNo": 252, "Key": "167_311_252", "Address": "Asser Rigs Vej 12,  3. 3", "Rooms": 1, "BbrSqm": 45, "RentGross": 3170, "RentNet": 2620, "Deposit": 6300, "Available": true, "Elevator": true, "RelocationDateAsString": "01-12-2026", "LimitedTimeEndDateAsString": "" },
+              { "TenancyNo": 252, "Key": "167_311_252", "Address": "Asser Rigs Vej 12,  3. 3", "Rooms": 1, "BbrSqm": 45, "RentGross": 3170, "RentNet": 2620, "Deposit": 6300, "Available": true, "Elevator": true, "RelocationDateAsString": "01-12-2026", "LimitedTimeEndDateAsString": "",
+                "FloorPlans": [ { "Link": "/Media/BoligExtra/Floorplans/167/311/252/01 311.pdf" }, { "Link": "https://evil.example/x.pdf" } ] },
               { "TenancyNo": 99, "Key": "167_311_99", "Available": false }
             ] } ] },
       { "CompanyNo": 1, "DepartmentNo": 2, "Key": "1_2", "Name": "Kort", "ZipCity": "5230 M", "ShortWaittime": true, "WebAddress": "javascript:alert(1)", "TenancyRenderGroups": [] }
@@ -33,6 +34,7 @@ public class ListingsTests
         Assert.Equal(["ledig"], l.Kinds);
         Assert.Null(l.LimitedUntil);
         Assert.True(l.Elevator);
+        Assert.Equal(["https://boligoen.dk/Media/BoligExtra/Floorplans/167/311/252/01%20311.pdf"], l.FloorPlans);
         Assert.Equal("Ingen husdyr. Dog 1 hund i rækkehusene.", l.Pets);
         Assert.Equal("https://boligoen.dk/imagegen.ashx?image=%2FMedia%2FBoligExtra%2FDepartmentImages%2F167%2F311%2F1%2FSolbakken%201.JPG&width=800&constrain=false&pad=true", l.Image);
 
