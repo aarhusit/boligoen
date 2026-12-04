@@ -14,7 +14,11 @@ public sealed record Department(
     bool FocusDepartment,
     MapPoint? MapData,
     IReadOnlyList<DepartmentText>? DepartmentTexts,
+    IReadOnlyList<DepartmentImage>? DepartmentImages,
     IReadOnlyList<TenancyRenderGroup>? TenancyRenderGroups);
+
+/// <summary>Site-relative image path, e.g. /Media/BoligExtra/DepartmentImages/167/311/1/x.JPG.</summary>
+public sealed record DepartmentImage(string? Link, int? FileIndex);
 
 /// <summary>Department location. The site stores latitude in X and longitude in Y.</summary>
 public sealed record MapPoint(double X, double Y)
