@@ -19,27 +19,61 @@ public sealed class BoligoenOptions
 public sealed class SessionExpiredException() : Exception("The boligoen.dk session has expired.");
 
 /// <summary>
-/// One logged-in visitor. Holds only the boligoen.dk cookies (inside the client) and that user's own snapshot.
+/// The public search, shared by everyone. boligoen.dk's search works without login, so this uses an anonymous client
+/// and holds only public data. Refreshed at most once per RefreshMinutes (forced: once a minute).
+/// </summary>
+public sealed class PublicSearch(IOptions<BoligoenOptions> options, TimeProvider time, ILogger<PublicSearch> log)
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private (IReadOnlyList<Department> Departments, DateTimeOffset Updated)? _result;
+
+    public async Task<(IReadOnlyList<Department> Departments, DateTimeOffset Updated)> GetAsync(bool force, CancellationToken ct)
+    {
+        if (Fresh(force)) return _result!.Value;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (Fresh(force)) return _result!.Value;
+            using var client = new BoligoenClient();
+            var departments = await client.SearchAsync(ct: ct);
+            _result = (departments, time.GetUtcNow());
+            log.LogInformation("Public search refreshed: {Departments} departments", departments.Count);
+            return _result.Value;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private bool Fresh(bool force) =>
+        _result is { } r && time.GetUtcNow() - r.Updated < (force ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(options.Value.RefreshMinutes));
+}
+
+/// <summary>The member's own data: waiting list (queue numbers) and offers. Only ever read through their session.</summary>
+public sealed record PersonalData(IReadOnlyList<WaitlistDepartment> Waitlist, IReadOnlyList<Offer> Offers, DateTimeOffset Updated);
+
+/// <summary>
+/// One logged-in visitor. Holds only the boligoen.dk cookies (inside the client) and that user's own data.
 /// The password is used once for the login and never stored.
 /// </summary>
 public sealed class UserSession(BoligoenClient client, Member member, TimeProvider time, BoligoenOptions options, ILogger log) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private ListingSnapshot? _snapshot;
+    private PersonalData? _data;
 
     public Member Member { get; } = member;
 
-    public async Task<ListingSnapshot> GetAsync(bool force, CancellationToken ct)
+    public async Task<PersonalData> GetAsync(bool force, CancellationToken ct)
     {
-        if (IsFresh(_snapshot, force)) return _snapshot!;
+        if (IsFresh(_data, force)) return _data!;
 
         await _gate.WaitAsync(ct);
         try
         {
-            if (IsFresh(_snapshot, force)) return _snapshot!;
+            if (IsFresh(_data, force)) return _data!;
             if (await client.GetMemberAsync(ct) is null) throw new SessionExpiredException();
 
-            var departments = await client.SearchAsync(ct: ct);
             IReadOnlyList<WaitlistDepartment> waitlist = [];
             try
             {
@@ -58,9 +92,7 @@ public sealed class UserSession(BoligoenClient client, Member member, TimeProvid
             {
                 log.LogWarning(ex, "Offers could not be fetched");
             }
-            _snapshot = Listings.Build(departments, time.GetUtcNow(), waitlist, offers);
-            log.LogInformation("Refreshed: {Departments} departments, {Listings} free tenancies", departments.Count, _snapshot.Listings.Count);
-            return _snapshot;
+            return _data = new(waitlist, offers, time.GetUtcNow());
         }
         finally
         {
@@ -69,8 +101,8 @@ public sealed class UserSession(BoligoenClient client, Member member, TimeProvid
     }
 
     // A forced refresh still waits a minute, so the button can't hammer the site.
-    private bool IsFresh(ListingSnapshot? s, bool force) =>
-        s is not null && time.GetUtcNow() - s.Updated < (force ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(options.RefreshMinutes));
+    private bool IsFresh(PersonalData? d, bool force) =>
+        d is not null && time.GetUtcNow() - d.Updated < (force ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(options.RefreshMinutes));
 
     public void Dispose()
     {

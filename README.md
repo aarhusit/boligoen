@@ -14,10 +14,12 @@ It reports three kinds of markings:
 
 `src/Boligoen.Web` is a .NET 10 minimal API that serves a small PWA: a Leaflet/OpenStreetMap map of the departments plus filters on marking, type, rooms, size, rent, deposit, postcode, move-in date and elevator.
 
-Visitors log in on `/login.html` with their own boligoen.dk login. The form posts to `POST /login`, which logs in on boligoen.dk and keeps only that site's cookies in an in-memory session behind an HttpOnly session cookie. The password is never stored, and each user gets their own data. A session ends when the browser closes, after `Boligoen__IdleMinutes` (default 120) without use, on `POST /logout`, or when the app restarts.
+The map and search work without login. boligoen.dk's search is public, so the app runs it anonymously and shares that one cached result (refreshed every `Boligoen__RefreshMinutes`, default 15) between all visitors.
 
-- `GET /api/listings` returns the user's snapshot (cached per session for `Boligoen__RefreshMinutes`, default 15). `?refresh=true` refreshes, at most once a minute. Returns 401 without a valid session.
-- `GET /api/me` returns the logged-in member's name.
+Personal data needs login. Visitors log in on `/login.html` with their own boligoen.dk login to see their queue numbers, waiting list and offers. The form posts to `POST /login`, which logs in on boligoen.dk and keeps only that site's cookies in an in-memory session behind an HttpOnly session cookie. The password is never stored, and personal data is cached per session only. A session ends when the browser closes, after `Boligoen__IdleMinutes` (default 120) without use, on `POST /logout`, or when the app restarts.
+
+- `GET /api/listings` returns the public listings. With a session, it adds that user's queue numbers, waiting list and offers. `?refresh=true` refreshes, at most once a minute. When the boligoen.dk session has expired, the response is anonymous and carries `X-Session: expired`.
+- `GET /api/me` returns the logged-in member's name, or 401.
 - `GET /health` for health checks.
 
 Login attempts are limited to 10 per 5 minutes per IP.

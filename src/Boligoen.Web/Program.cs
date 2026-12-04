@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Boligoen.Client;
 using Boligoen.Web;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<BoligoenOptions>(builder.Configuration.GetSection("Boligoen"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<UserSessions>();
+builder.Services.AddSingleton<PublicSearch>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.WriteIndented = false);
 
 // Coolify's proxy terminates TLS; trust its X-Forwarded-* so cookies get Secure and rate limits see the real client IP.
@@ -78,7 +80,7 @@ app.MapPost("/logout", (HttpContext http, UserSessions sessions) =>
     if (!SameOrigin(http.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
     sessions.Remove(http.Request.Cookies[UserSessions.CookieName]);
     http.Response.Cookies.Delete(UserSessions.CookieName, new CookieOptions { Path = "/" });
-    return Results.Redirect("/login.html?ud=1");
+    return Results.Redirect("/");
 }).DisableAntiforgery();
 
 app.MapGet("/api/me", (HttpContext http, UserSessions sessions) =>
@@ -86,19 +88,29 @@ app.MapGet("/api/me", (HttpContext http, UserSessions sessions) =>
         ? Results.Ok(new { s.Member.Name })
         : Results.Unauthorized());
 
-app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, bool? refresh, CancellationToken ct) =>
+// Public listings for everyone; queue numbers, waiting list and offers only for a logged-in session.
+app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, PublicSearch search, bool? refresh, CancellationToken ct) =>
 {
-    var id = http.Request.Cookies[UserSessions.CookieName];
-    if (sessions.Find(id) is not { } session) return Results.Unauthorized();
+    var force = refresh == true;
     http.Response.Headers.CacheControl = "no-store";
     try
     {
-        return Results.Ok(await session.GetAsync(refresh == true, ct));
-    }
-    catch (SessionExpiredException)
-    {
-        sessions.Remove(id);
-        return Results.Unauthorized();
+        var id = http.Request.Cookies[UserSessions.CookieName];
+        var personalTask = sessions.Find(id) is { } session ? session.GetAsync(force, ct) : null;
+        var (departments, updated) = await search.GetAsync(force, ct);
+
+        PersonalData? personal = null;
+        try
+        {
+            if (personalTask is not null) personal = await personalTask;
+        }
+        catch (SessionExpiredException)
+        {
+            sessions.Remove(id);
+            http.Response.Cookies.Delete(UserSessions.CookieName, new CookieOptions { Path = "/" });
+            http.Response.Headers["X-Session"] = "expired";
+        }
+        return Results.Ok(Listings.Build(departments, updated, personal?.Waitlist, personal?.Offers));
     }
     catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
     {

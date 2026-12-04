@@ -6,6 +6,7 @@ const kr = n => Math.round(n).toLocaleString('da-DK') + ' kr';
 const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
+let me = null; // logged-in member, or null when browsing anonymously
 let rows = [], short = [], waitlist = [], offers = [], deps = [], sel = null;
 const open = new Set(); // department cards the user has unfolded
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
@@ -17,14 +18,27 @@ const layer = L.layerGroup().addTo(map);
 async function load(refresh) {
   $('sub').textContent = 'Henter fra boligøen.dk…';
   try {
-    const r = await fetch('api/listings' + (refresh ? '?refresh=true' : ''), { cache: 'no-store' });
-    if (r.status === 401) { location.replace('login.html' + (rows.length || refresh ? '?udloebet=1' : '')); return; }
+    const [r, who] = await Promise.all([
+      fetch('api/listings' + (refresh ? '?refresh=true' : ''), { cache: 'no-store' }),
+      fetch('api/me', { cache: 'no-store' }).then(x => x.ok ? x.json() : null).catch(() => null),
+    ]);
+    setUser(r.headers.get('X-Session') === 'expired' ? null : who, r.headers.get('X-Session') === 'expired');
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
     init(await r.json());
   } catch (e) {
     $('sub').textContent = 'Kunne ikke hente data: ' + e.message;
     if (!rows.length) $('list').innerHTML = '<div class="empty">Ingen data. Prøv "Hent igen".</div>';
   }
+}
+
+// Header: who is logged in, or a login link. Personal-only controls are hidden when anonymous.
+function setUser(who, expired) {
+  me = who;
+  $('who').innerHTML = me
+    ? `<span>Logget ind som ${esc(me.name)}</span><form method="post" action="logout"><button class="btn small" type="submit">Log ud</button></form>`
+    : `${expired ? '<span>Din session er udløbet.</span>' : ''}<a class="btn small" href="login.html">Log ind</a><span>for at se din plads i køen og dine tilbud</span>`;
+  $('fQueueWrap').hidden = !me;
+  if (!me) $('fQueue').checked = false;
 }
 
 function init(d) {
@@ -133,6 +147,7 @@ const fmtDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m
 
 function renderOffers() {
   $('offCount').textContent = offers.length ? `(${offers.length})` : '';
+  if (!me) { $('offers').innerHTML = '<div class="empty"><a href="login.html">Log ind</a> med dit boligøen.dk-login for at se dine boligtilbud.</div>'; return; }
   if (!offers.length) { $('offers').innerHTML = '<div class="empty">Du har ingen aktuelle boligtilbud.</div>'; return; }
   $('offers').innerHTML = offers.map(o => {
     const due = o.answerBy ? new Date(o.answerBy) : null;
@@ -249,7 +264,6 @@ $('offers').addEventListener('click', e => {
 });
 if (location.hash === '#tilbud') showTab('offers');
 if (matchMedia('(max-width:820px)').matches) $('filtersWrap').open = false;
-fetch('api/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(me => { if (me) $('whoName').textContent = 'Logget ind som ' + me.name; }).catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 load(false);
 }

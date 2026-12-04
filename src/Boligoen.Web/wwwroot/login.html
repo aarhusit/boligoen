@@ -13,7 +13,7 @@
 <body class="login-page">
 <main class="login">
   <h1>Ledige lejemål på Fyn</h1>
-  <p class="sub">Log ind med dit login fra boligøen.dk. Vi gemmer ikke dit kodeord; du er logget ind, så længe browseren er åben.</p>
+  <p class="sub">Log ind med dit login fra boligøen.dk for at se din plads i køen, dine ventelister og dine tilbud. Vi gemmer ikke dit kodeord; du er logget ind, så længe browseren er åben.</p>
   <p class="msg" id="msg" role="alert" hidden></p>
   <form method="post" action="login" id="loginForm">
     <label for="username">Brugernummer eller e-mail</label>
@@ -22,6 +22,7 @@
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button class="btn primary" type="submit" id="go">Log ind</button>
   </form>
+  <p class="sub alt"><a href="./">Se ledige lejemål uden login</a></p>
 </main>
 <script>
 'use strict';
