@@ -7,6 +7,7 @@ const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? 
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
 let rows = [], short = [], waitlist = [], offers = [], deps = [], sel = null;
+const open = new Set(); // department cards the user has unfolded
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
 const map = L.map('map', { zoomControl: true }).setView([55.33, 10.3], 9);
@@ -135,15 +136,24 @@ function renderWaitlist() {
 
 function renderList() {
   if (!deps.length) { $('list').innerHTML = '<div class="empty">Ingen lejemål passer til filtrene.</div>'; return; }
-  $('list').innerHTML = deps.map(d => `<article class="card${d.key === sel ? ' on' : ''}" data-k="${esc(d.key)}">
+  $('list').innerHTML = deps.map(d => { const isOpen = open.has(d.key); return `<article class="card${d.key === sel ? ' on' : ''}${isOpen ? '' : ' collapsed'}" data-k="${esc(d.key)}" aria-expanded="${isOpen}">
+    <h3><span>${esc(d.name)}</span><span class="chev" aria-hidden="true"></span></h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
+    ${d.rows.length ? `<div class="d mv">Indflytning ${esc(moveSummary(d.rows))}</div>` : ''}
+    <div class="more">
     ${/^https:\/\/boligoen\.dk\//.test(d.image || '') ? `<img class="photo" src="${esc(d.image)}" alt="${esc(d.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
-    <h3>${esc(d.name)}</h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
     ${d.rows.sort((a, b) => a.rent - b.rent).map(r => `<div class="ten">
       <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}${queueTag(r.queue)}</div><div class="p">${kr(r.rent)}</div>
       <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}${planLinks(r)}</div>
       <div class="p d">netto ${kr(r.rentNet)}<br>dep. ${kr(r.deposit)}</div></div>`).join('')}
     ${d.pets ? `<div class="meta" style="margin-top:6px">Husdyr: ${esc(d.pets)}</div>` : ''}
-    ${d.url ? `<div style="margin-top:6px"><a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a></div>` : ''}</article>`).join('');
+    ${d.url ? `<div style="margin-top:6px"><a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a></div>` : ''}</div></article>`; }).join('');
+}
+
+// Distinct move-in dates, earliest first: "01-12-2026, 15-12-2026 og 2 andre".
+function moveSummary(rs) {
+  const ds = [...new Set(rs.map(r => r.moveIn).filter(Boolean))].sort((a, b) => pd(a) - pd(b));
+  if (!ds.length) return 'ukendt';
+  return ds.length <= 3 ? ds.join(', ') : `${ds.slice(0, 2).join(', ')} og ${ds.length - 2} andre`;
 }
 
 function renderMap(fit) {
@@ -162,6 +172,7 @@ function renderMap(fit) {
 
 function pick(k, scroll) {
   sel = sel === k ? null : k;
+  if (sel) open.add(k);
   renderList(); renderMap(false);
   if (sel && scroll) document.querySelector(`.card[data-k="${CSS.escape(k)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -169,7 +180,11 @@ function pick(k, scroll) {
 $('list').addEventListener('click', e => {
   if (e.target.closest('a')) return;
   const c = e.target.closest('.card'); if (!c) return;
-  pick(c.dataset.k, false);
+  const k = c.dataset.k;
+  // Folded: unfold and select. Unfolded: a click on the header folds it again; elsewhere just (de)selects.
+  if (!open.has(k)) { open.add(k); sel = null; }
+  else if (e.target.closest('h3, .meta, .mv')) { open.delete(k); if (sel === k) sel = null; renderList(); renderMap(false); return; }
+  pick(k, false);
   const d = deps.find(x => x.key === c.dataset.k);
   if (sel && d?.lat) { map.setView([d.lat, d.lng], Math.max(map.getZoom(), 14)); if (innerWidth <= 820) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 });
