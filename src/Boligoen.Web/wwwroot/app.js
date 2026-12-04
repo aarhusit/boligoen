@@ -17,7 +17,8 @@ const layer = L.layerGroup().addTo(map);
 async function load(refresh) {
   $('sub').textContent = 'Henter fra boligøen.dk…';
   try {
-    const r = await fetch('api/listings' + (refresh ? '?refresh=true' : ''));
+    const r = await fetch('api/listings' + (refresh ? '?refresh=true' : ''), { cache: 'no-store' });
+    if (r.status === 401) { location.replace('login.html' + (rows.length || refresh ? '?udloebet=1' : '')); return; }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
     init(await r.json());
   } catch (e) {
@@ -215,6 +216,7 @@ $('offers').addEventListener('click', e => {
 });
 if (location.hash === '#tilbud') showTab('offers');
 if (matchMedia('(max-width:820px)').matches) $('filtersWrap').open = false;
+fetch('api/me', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(me => { if (me) $('whoName').textContent = 'Logget ind som ' + me.name; }).catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 load(false);
 }

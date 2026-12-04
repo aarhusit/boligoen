@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Log ind · Ledige lejemål på Fyn</title>
+<meta name="theme-color" content="#16865a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="login-page">
+<main class="login">
+  <h1>Ledige lejemål på Fyn</h1>
+  <p class="sub">Log ind med dit login fra boligøen.dk. Vi gemmer ikke dit kodeord; du er logget ind, så længe browseren er åben.</p>
+  <p class="msg" id="msg" role="alert" hidden></p>
+  <form method="post" action="login" id="loginForm">
+    <label for="username">Brugernummer eller e-mail</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    <label for="password">Kodeord</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit" id="go">Log ind</button>
+  </form>
+</main>
+<script>
+'use strict';
+{
+  const MSG = {
+    login: 'Forkert brugernummer, e-mail eller kodeord.',
+    tom: 'Udfyld begge felter.',
+    net: 'boligøen.dk svarede ikke. Prøv igen om lidt.',
+    mange: 'For mange forsøg. Vent et par minutter.',
+  };
+  const q = new URLSearchParams(location.search);
+  const text = MSG[q.get('fejl')] || (q.has('ud') ? 'Du er logget ud.' : q.has('udloebet') ? 'Din session er udløbet. Log ind igen.' : '');
+  const m = document.getElementById('msg');
+  if (text) { m.textContent = text; m.hidden = false; m.classList.toggle('ok', !q.has('fejl')); }
+  document.getElementById('loginForm').addEventListener('submit', () => {
+    const b = document.getElementById('go'); b.disabled = true; b.textContent = 'Logger ind…';
+  });
+}
+</script>
+</body>
+</html>
