@@ -24,10 +24,11 @@ public sealed record Listing(
     string? LimitedUntil,
     bool Elevator,
     string? Pets,
-    string? Url);
+    string? Url,
+    string? Image);
 
 /// <summary>A department flagged "kort ventetid" (no individual tenancies are listed for those).</summary>
-public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url);
+public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
 
 public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait);
 
@@ -43,7 +44,7 @@ public static partial class Listings
             .Select(d =>
             {
                 var (zip, city) = SplitZip(d.ZipCity);
-                return new ShortWaitDepartment(d.Key, d.Name, d.MapData?.Lat, d.MapData?.Lng, zip, city, SafeUrl(d.WebAddress));
+                return new ShortWaitDepartment(d.Key, d.Name, d.MapData?.Lat, d.MapData?.Lng, zip, city, SafeUrl(d.WebAddress), ImageUrl(d));
             })
             .ToList();
 
@@ -65,7 +66,23 @@ public static partial class Listings
             NullIfEmpty(t.RelocationDateAsString), NullIfEmpty(t.LimitedTimeEndDateAsString),
             t.Elevator,
             NullIfEmpty(Clean(d.DepartmentTexts?.FirstOrDefault(x => x.Headline == "Husdyr")?.Text)),
-            SafeUrl(d.WebAddress));
+            SafeUrl(d.WebAddress),
+            ImageUrl(d));
+    }
+
+    /// <summary>
+    /// First department photo, resized by the site's own imagegen.ashx (same URL the site uses, 800 px wide).
+    /// </summary>
+    internal static string? ImageUrl(Department d)
+    {
+        var link = d.DepartmentImages?
+            .Where(i => i.Link?.StartsWith("/Media/", StringComparison.OrdinalIgnoreCase) == true)
+            .OrderBy(i => i.FileIndex ?? int.MaxValue)
+            .Select(i => i.Link)
+            .FirstOrDefault();
+        return link is null
+            ? null
+            : $"{BoligoenClient.BaseAddress}imagegen.ashx?image={Uri.EscapeDataString(link)}&width=800&constrain=false&pad=true";
     }
 
     /// <summary>"5230 M" / "5000  Odense C" -> ("5230", "M") / ("5000", "Odense C").</summary>

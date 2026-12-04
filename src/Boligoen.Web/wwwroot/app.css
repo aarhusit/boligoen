@@ -34,6 +34,9 @@ select,input[type=date]{width:100%;font-size:16px;padding:5px 8px;border:1px sol
 .list{display:flex;flex-direction:column;gap:10px}
 .card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);cursor:pointer}
 .card.on{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
+.photo{display:block;width:calc(100% + 28px);margin:-12px -14px 10px;aspect-ratio:16/9;object-fit:cover;border-radius:10px 10px 0 0;background:var(--panel)}
+.tip-photo{display:block;width:200px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;margin-bottom:4px}
+.card{overflow:hidden}
 .card h3{font-size:17px;line-height:1.2;margin:0 0 2px}
 .meta{color:var(--mute);font-size:13px}
 .ten{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0 0;border-top:1px solid var(--line);margin-top:8px;font-size:14px}

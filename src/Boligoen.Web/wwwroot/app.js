@@ -69,10 +69,10 @@ function update(fit) {
   $('oDep').textContent = kr(+$('fDep').value);
 
   const f = filtered(), g = {}, area = $('fArea').value;
-  f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, pets: r.pets, rows: [] }).rows.push(r));
+  f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, pets: r.pets, image: r.image, rows: [] }).rows.push(r));
   deps = Object.values(g);
   if (st.kinds.has('short'))
-    short.filter(s => !area || s.zip === area).forEach(s => deps.push({ key: s.departmentKey, name: s.department, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, short: true, rows: [] }));
+    short.filter(s => !area || s.zip === area).forEach(s => deps.push({ key: s.departmentKey, name: s.department, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, image: s.image, short: true, rows: [] }));
   const cheapest = d => d.rows.length ? Math.min(...d.rows.map(r => r.rent)) : Infinity;
   deps.sort((a, b) => cheapest(a) - cheapest(b));
 
@@ -88,6 +88,7 @@ const color = d => d.short ? KIND.short[1] : d.rows.some(r => r.kinds.includes('
 function renderList() {
   if (!deps.length) { $('list').innerHTML = '<div class="empty">Ingen lejemål passer til filtrene.</div>'; return; }
   $('list').innerHTML = deps.map(d => `<article class="card${d.key === sel ? ' on' : ''}" data-k="${esc(d.key)}">
+    ${/^https:\/\/boligoen\.dk\//.test(d.image || '') ? `<img class="photo" src="${esc(d.image)}" alt="${esc(d.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
     <h3>${esc(d.name)}</h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
     ${d.rows.sort((a, b) => a.rent - b.rent).map(r => `<div class="ten">
       <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}</div><div class="p">${kr(r.rent)}</div>
@@ -102,8 +103,9 @@ function renderMap(fit) {
   const pts = [];
   deps.filter(d => d.lat && d.lng).forEach(d => {
     const on = d.key === sel;
+    const img = /^https:\/\/boligoen\.dk\//.test(d.image || '') ? `<img class="tip-photo" src="${esc(d.image)}" alt="">` : '';
     const m = L.circleMarker([d.lat, d.lng], { radius: 7 + Math.sqrt(Math.max(1, d.rows.length)) * 3, color: on ? '#000' : '#fff', weight: on ? 3 : 1.5, fillColor: color(d), fillOpacity: .9 })
-      .bindTooltip(`${esc(d.name)}${d.rows.length ? ` · ${d.rows.length} lejemål fra ${kr(Math.min(...d.rows.map(r => r.rent)))}` : ' · kort ventetid'}`)
+      .bindTooltip(`${img}${esc(d.name)}${d.rows.length ? ` · ${d.rows.length} lejemål fra ${kr(Math.min(...d.rows.map(r => r.rent)))}` : ' · kort ventetid'}`)
       .on('click', () => pick(d.key, true));
     m.addTo(layer); pts.push([d.lat, d.lng]);
   });

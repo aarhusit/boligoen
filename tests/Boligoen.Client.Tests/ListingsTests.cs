@@ -9,6 +9,7 @@ public class ListingsTests
     [
       { "CompanyNo": 167, "DepartmentNo": 311, "Key": "167_311", "Name": "Solbakken", "ZipCity": "5000  Odense C", "WebAddress": "https://civica.dk/solbakken/",
         "MapData": { "X": 55.41, "Y": 10.42 },
+        "DepartmentImages": [ { "Link": "/Media/BoligExtra/DepartmentImages/167/311/2/B.JPG", "FileIndex": 2 }, { "Link": "/Media/BoligExtra/DepartmentImages/167/311/1/Solbakken 1.JPG", "FileIndex": 1 } ],
         "DepartmentTexts": [ { "Headline": "Husdyr", "Text": "Ingen husdyr.<br />Dog 1 hund i rækkehusene." } ],
         "TenancyRenderGroups": [
           { "ApartmentType": 2, "ApartmentTypeText": "Lejligheder", "HasAvaliable": true, "HasAvaliableTimeLimited": false,
@@ -33,9 +34,11 @@ public class ListingsTests
         Assert.Null(l.LimitedUntil);
         Assert.True(l.Elevator);
         Assert.Equal("Ingen husdyr. Dog 1 hund i rækkehusene.", l.Pets);
+        Assert.Equal("https://boligoen.dk/imagegen.ashx?image=%2FMedia%2FBoligExtra%2FDepartmentImages%2F167%2F311%2F1%2FSolbakken%201.JPG&width=800&constrain=false&pad=true", l.Image);
 
         var s = Assert.Single(snap.ShortWait);
         Assert.Equal(("5230", "M"), (s.Zip, s.City));
         Assert.Null(s.Url); // non-https links are dropped
+        Assert.Null(s.Image);
     }
 }
