@@ -1,5 +1,5 @@
-// App shell cache-first, listings network-first with the last good copy as offline fallback.
-const CACHE = 'boligoen-v7';
+// App shell cache-first. Personal data (api/*) is never cached: it lives only in the server session.
+const CACHE = 'boligoen-v8';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -10,12 +10,6 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
 
-  if (url.pathname.endsWith('/api/listings')) {
-    e.respondWith(fetch(e.request).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('api/listings', copy)); }
-      return res;
-    }).catch(() => caches.match('api/listings')));
-    return;
-  }
+  if (url.pathname.includes('/api/') || url.pathname.endsWith('/login.html')) return;
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request)));
 });

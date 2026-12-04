@@ -14,20 +14,19 @@ It reports three kinds of markings:
 
 `src/Boligoen.Web` is a .NET 10 minimal API that serves a small PWA: a Leaflet/OpenStreetMap map of the departments plus filters on marking, type, rooms, size, rent, deposit, postcode, move-in date and elevator.
 
-- `GET /api/listings` returns the flattened snapshot (cached for `Boligoen__RefreshMinutes`, default 15). `?refresh=true` forces a new login, at most once a minute.
+Visitors log in on `/login.html` with their own boligoen.dk login. The form posts to `POST /login`, which logs in on boligoen.dk and keeps only that site's cookies in an in-memory session behind an HttpOnly session cookie. The password is never stored, and each user gets their own data. A session ends when the browser closes, after `Boligoen__IdleMinutes` (default 120) without use, on `POST /logout`, or when the app restarts.
+
+- `GET /api/listings` returns the user's snapshot (cached per session for `Boligoen__RefreshMinutes`, default 15). `?refresh=true` refreshes, at most once a minute. Returns 401 without a valid session.
+- `GET /api/me` returns the logged-in member's name.
 - `GET /health` for health checks.
+
+Login attempts are limited to 10 per 5 minutes per IP.
 
 ### Deploy (Docker / Coolify)
 
-Build from the repo root `Dockerfile` (port 8080) and set:
+Build from the repo root `Dockerfile` (port 8080). No credentials are needed in the environment. Optional settings: `Boligoen__RefreshMinutes`, `Boligoen__IdleMinutes`, `Boligoen__MaxSessions` (default 200).
 
-| Env var | Value |
-|---|---|
-| `Boligoen__Username` | brugernummer or e-mail on boligoen.dk |
-| `Boligoen__Password` | password |
-| `Boligoen__RefreshMinutes` | optional, default 15 |
-
-Locally: `dotnet user-secrets set Boligoen:Username ... --project src/Boligoen.Web` and `dotnet run --project src/Boligoen.Web`.
+Locally: `dotnet run --project src/Boligoen.Web` and log in on http://localhost:5177.
 
 ## CLI
 

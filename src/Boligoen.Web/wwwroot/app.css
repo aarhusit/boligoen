@@ -78,3 +78,16 @@ select,input[type=date]{width:100%;font-size:16px;padding:5px 8px;border:1px sol
 .mv{margin-top:2px}
 .more>.photo:first-child{margin-top:10px;border-radius:0}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
+.login-page{min-height:100dvh;display:grid;place-items:center;background:var(--panel)}
+.login{width:min(400px,100% - 32px);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:28px 24px}
+.login h1{font-size:26px}
+.login form{display:grid;gap:6px;margin-top:18px}
+.login label{font-size:13px;color:var(--mute);margin-top:8px}
+.login input{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.login input:focus{outline:2px solid var(--free);outline-offset:1px}
+.btn.primary{background:var(--free);border-color:var(--free);color:#fff;margin-top:14px;padding:11px 14px;font-size:15px}
+.btn.primary:disabled{opacity:.7;cursor:wait}
+.msg{margin:14px 0 0;padding:9px 12px;border-radius:6px;background:light-dark(#fdecea,#3a1d1b);color:light-dark(#8a1c12,#f3b6ae);font-size:14px}
+.msg.ok{background:light-dark(#e7f5ee,#15301f);color:light-dark(#0f5e3f,#9fdcbc)}
+.who{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:13px;margin-top:6px}
+.who form{margin:0}
