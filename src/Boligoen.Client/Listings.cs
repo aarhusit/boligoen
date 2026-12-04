@@ -4,10 +4,14 @@ namespace Boligoen.Client;
 
 /// <summary>One free tenancy, flattened for a map/list UI.</summary>
 public sealed record Listing(
-    string Id,
+    string Id, // {CompanyNo}_{DepartmentNo}_{TenancyNo}
     string ButtonKey,
     string DepartmentKey,
     string Department,
+    int CompanyNo,
+    string Company,
+    int DepartmentNo,
+    int TenancyNo,
     double? Lat,
     double? Lng,
     string Address,
@@ -39,7 +43,7 @@ public sealed record QueuePosition(int Number, bool Exact);
 public sealed record WaitlistItem(string Key, string DepartmentKey, string Department, string Zip, string City, string Type, int Rooms, double Sqm, decimal Rent, int Number);
 
 /// <summary>A department flagged "kort ventetid" (no individual tenancies are listed for those).</summary>
-public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
+public sealed record ShortWaitDepartment(string DepartmentKey, string Department, int CompanyNo, string Company, int DepartmentNo, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
 
 public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait, IReadOnlyList<WaitlistItem> Waitlist, IReadOnlyList<OfferItem> Offers);
 
@@ -84,7 +88,7 @@ public static partial class Listings
             .Select(d =>
             {
                 var (zip, city) = SplitZip(d.ZipCity);
-                return new ShortWaitDepartment(d.Key, d.Name, d.MapData?.Lat, d.MapData?.Lng, zip, city, SafeUrl(d.WebAddress), ImageUrl(d));
+                return new ShortWaitDepartment(d.Key, d.Name, d.CompanyNo, Companies.Name(d.CompanyNo), d.DepartmentNo, d.MapData?.Lat, d.MapData?.Lng, zip, city, SafeUrl(d.WebAddress), ImageUrl(d));
             })
             .ToList();
 
@@ -129,7 +133,8 @@ public static partial class Listings
         if (g.Kinds.Contains(AvailabilityKind.TimeLimited)) kinds.Add("tidsbegr");
 
         return new(
-            t.Key, g.ButtonKey, d.Key, d.Name, d.MapData?.Lat, d.MapData?.Lng,
+            t.Key, g.ButtonKey, d.Key, d.Name, d.CompanyNo, Companies.Name(d.CompanyNo), d.DepartmentNo, t.TenancyNo,
+            d.MapData?.Lat, d.MapData?.Lng,
             Clean(t.Address), zip, city, g.ApartmentTypeText, kinds,
             t.Rooms, t.BbrSqm, t.RentGross, t.RentNet, t.Deposit,
             NullIfEmpty(t.RelocationDateAsString), NullIfEmpty(t.LimitedTimeEndDateAsString),
