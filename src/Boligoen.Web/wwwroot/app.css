@@ -69,3 +69,12 @@ select,input[type=date]{width:100%;font-size:16px;padding:5px 8px;border:1px sol
 .links{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
 .btn.small{padding:5px 10px}
 .offer{cursor:default}
+
+.card h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.chev{flex:none;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-135deg);transition:transform .15s}
+.card.collapsed .chev{transform:rotate(45deg)}
+.card.collapsed .more{display:none}
+.card:not(.collapsed) .mv{display:none}
+.mv{margin-top:2px}
+.more>.photo:first-child{margin-top:10px;border-radius:0}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
