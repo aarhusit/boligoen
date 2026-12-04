@@ -15,9 +15,8 @@ app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>
     {
-        // The service worker and manifest must not be cached by the browser, or updates never arrive.
-        if (ctx.File.Name is "sw.js" or "manifest.webmanifest" or "index.html")
-            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        // Revalidate every app file (cheap 304s via ETag), so a new deploy is never hidden behind a stale cache.
+        ctx.Context.Response.Headers.CacheControl = "no-cache";
     },
 });
 
