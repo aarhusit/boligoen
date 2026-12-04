@@ -74,6 +74,19 @@ public sealed partial class BoligoenClient : IDisposable
         return await search.Content.ReadFromJsonAsync<List<Department>>(Json, ct) ?? [];
     }
 
+    /// <summary>The logged-in member's waiting list with queue numbers (read-only).</summary>
+    public async Task<IReadOnlyList<WaitlistDepartment>> GetWaitlistAsync(CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"/umbraco/surface/wish/GetMemberWaitlistGrouped?random={Random.Shared.NextDouble()}");
+        req.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        req.Headers.Referrer = new Uri(BaseAddress, "/min-side/");
+        req.Headers.Accept.ParseAdd("application/json");
+        using var res = await _http.SendAsync(req, ct);
+        if (res.StatusCode != HttpStatusCode.OK)
+            throw new InvalidOperationException($"GetMemberWaitlistGrouped failed (HTTP {(int)res.StatusCode}).");
+        return await res.Content.ReadFromJsonAsync<List<WaitlistDepartment>>(Json, ct) ?? [];
+    }
+
     private static string? ExtractUfprtAfter(string html, string marker)
     {
         var i = html.IndexOf(marker, StringComparison.Ordinal);

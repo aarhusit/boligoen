@@ -37,7 +37,8 @@
       <div class="f"><label for="fArea">Postnummer</label><select id="fArea"><option value="">Hele Fyn</option></select></div>
       <div class="f"><label for="fMove">Indflytning senest</label><input type="date" id="fMove">
         <label class="chk"><input type="checkbox" id="fElev"> Kun med elevator</label>
-        <label class="chk"><input type="checkbox" id="fPerm"> Skjul lejemål med slutdato</label></div>
+        <label class="chk"><input type="checkbox" id="fPerm"> Skjul lejemål med slutdato</label>
+        <label class="chk"><input type="checkbox" id="fQueue"> Kun hvor jeg er på ventelisten</label></div>
       <div class="f actions"><button class="btn" id="reset" type="button">Nulstil</button><button class="btn" id="refresh" type="button">Hent igen</button></div>
     </form>
   </details>
@@ -47,7 +48,10 @@
   <div class="mapwrap"><div id="map" aria-label="Kort med ledige lejemål"></div>
     <div class="legend"><span><i class="c-free"></i>Ledig</span><span><i class="c-lim"></i>Tidsbegrænset</span><span><i class="c-short"></i>Kort ventetid</span></div>
   </div>
-  <div class="list" id="list"><div class="empty">Henter data…</div></div>
+  <div class="side">
+    <details class="wl" id="wl" hidden><summary>Mine ventelister <span id="wlCount"></span></summary><div class="scroll" id="wlBody"></div></details>
+    <div class="list" id="list"><div class="empty">Henter data…</div></div>
+  </div>
 </main>
 <footer class="band foot">Data fra boligøen.dk. Nålen sidder ved afdelingens adresse, ikke det enkelte lejemål. Kort © OpenStreetMap-bidragydere.</footer>
 

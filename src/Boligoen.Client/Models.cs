@@ -43,6 +43,7 @@ public sealed record Tenancy(
     int TenancyNo,
     string Key,
     int Rooms,
+    int TenancyType,
     int ApartmentType,
     string? ApartmentTypeText,
     string? Address,
@@ -80,3 +81,28 @@ public sealed record AvailableGroup(
     string ApartmentTypeText,
     IReadOnlySet<AvailabilityKind> Kinds,
     IReadOnlyList<Tenancy> Tenancies);
+
+/// <summary>A department on the member's waiting list (/umbraco/surface/wish/GetMemberWaitlistGrouped).</summary>
+public sealed record WaitlistDepartment(
+    int CompanyNo,
+    int DepartmentNo,
+    string? DepartmentName,
+    IReadOnlyList<WaitlistRenderGroup>? WaitlistRenderGroups);
+
+public sealed record WaitlistRenderGroup(string? ApartmentTypeText, IReadOnlyList<WaitlistEntry>? DepartmentWaitList);
+
+/// <summary>One tenancy type the member is signed up for. PrioNo is the member's number in the queue (0 = no number).</summary>
+public sealed record WaitlistEntry(
+    int CompanyNo,
+    int DepartmentNo,
+    int TenancyNo,
+    string Key,
+    int Rooms,
+    double Sqm,
+    int LMType,
+    string? LejlTypeNavn,
+    decimal RentGross,
+    int PrioNo,
+    string? DepartmentName,
+    string? Address,
+    string? ZipCity);

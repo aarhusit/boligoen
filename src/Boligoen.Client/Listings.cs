@@ -26,19 +26,45 @@ public sealed record Listing(
     string? Pets,
     string? Url,
     string? Image,
-    IReadOnlyList<string> FloorPlans);
+    IReadOnlyList<string> FloorPlans,
+    QueuePosition? Queue);
+
+/// <summary>
+/// The member's number in the queue for a listing. Exact = the waiting list has this very tenancy;
+/// otherwise it is the nearest-sized tenancy of the same rooms and lease type in the same department.
+/// </summary>
+public sealed record QueuePosition(int Number, bool Exact);
+
+/// <summary>One line of the member's waiting list, flattened for the UI.</summary>
+public sealed record WaitlistItem(string Key, string DepartmentKey, string Department, string Zip, string City, string Type, int Rooms, double Sqm, decimal Rent, int Number);
 
 /// <summary>A department flagged "kort ventetid" (no individual tenancies are listed for those).</summary>
 public sealed record ShortWaitDepartment(string DepartmentKey, string Department, double? Lat, double? Lng, string Zip, string City, string? Url, string? Image);
 
-public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait);
+public sealed record ListingSnapshot(DateTimeOffset Updated, int DepartmentsSearched, IReadOnlyList<Listing> Listings, IReadOnlyList<ShortWaitDepartment> ShortWait, IReadOnlyList<WaitlistItem> Waitlist);
 
 public static partial class Listings
 {
-    public static ListingSnapshot Build(IReadOnlyList<Department> departments, DateTimeOffset updated)
+    public static ListingSnapshot Build(IReadOnlyList<Department> departments, DateTimeOffset updated, IReadOnlyList<WaitlistDepartment>? waitlist = null)
     {
+        var wishes = (waitlist ?? [])
+            .SelectMany(d => d.WaitlistRenderGroups ?? [])
+            .SelectMany(g => g.DepartmentWaitList ?? [])
+            .DistinctBy(w => w.Key)
+            .ToList();
+
         var listings = Availability.FindAvailable(departments, includeShortWaittime: false)
-            .SelectMany(g => g.Tenancies.Select(t => ToListing(g, t)))
+            .SelectMany(g => g.Tenancies.Select(t => ToListing(g, t, FindQueue(t, wishes))))
+            .ToList();
+
+        var waitItems = wishes
+            .OrderBy(w => w.DepartmentName).ThenBy(w => w.Rooms).ThenBy(w => w.Sqm)
+            .Select(w =>
+            {
+                var (zip, city) = SplitZip(w.ZipCity);
+                return new WaitlistItem(w.Key, $"{w.CompanyNo}_{w.DepartmentNo}", Clean(w.DepartmentName), zip, city,
+                    Clean(w.LejlTypeNavn), w.Rooms, w.Sqm, w.RentGross, w.PrioNo);
+            })
             .ToList();
 
         var shortWait = departments.Where(d => d.ShortWaittime)
@@ -49,10 +75,21 @@ public static partial class Listings
             })
             .ToList();
 
-        return new(updated, departments.Count, listings, shortWait);
+        return new(updated, departments.Count, listings, shortWait, waitItems);
     }
 
-    private static Listing ToListing(AvailableGroup g, Tenancy t)
+    internal static QueuePosition? FindQueue(Tenancy t, IReadOnlyList<WaitlistEntry> wishes)
+    {
+        if (wishes.FirstOrDefault(w => w.Key == t.Key) is { } exact)
+            return new(exact.PrioNo, true);
+
+        var similar = wishes
+            .Where(w => w.CompanyNo == t.CompanyNo && w.DepartmentNo == t.DepartmentNo && w.Rooms == t.Rooms && w.LMType == t.TenancyType)
+            .MinBy(w => Math.Abs(w.Sqm - t.BbrSqm));
+        return similar is null ? null : new(similar.PrioNo, false);
+    }
+
+    private static Listing ToListing(AvailableGroup g, Tenancy t, QueuePosition? queue)
     {
         var d = g.Department;
         var (zip, city) = SplitZip(d.ZipCity);
@@ -69,7 +106,8 @@ public static partial class Listings
             NullIfEmpty(Clean(d.DepartmentTexts?.FirstOrDefault(x => x.Headline == "Husdyr")?.Text)),
             SafeUrl(d.WebAddress),
             ImageUrl(d),
-            [.. (t.FloorPlans ?? []).Select(f => MediaUrl(f.Link)).OfType<string>().Distinct()]);
+            [.. (t.FloorPlans ?? []).Select(f => MediaUrl(f.Link)).OfType<string>().Distinct()],
+            queue);
     }
 
     /// <summary>Absolute boligoen.dk URL for a site-relative /Media/ path; anything else is dropped.</summary>
