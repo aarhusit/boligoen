@@ -87,6 +87,18 @@ public sealed partial class BoligoenClient : IDisposable
         return await res.Content.ReadFromJsonAsync<List<WaitlistDepartment>>(Json, ct) ?? [];
     }
 
+    /// <summary>Current housing offers for the logged-in member (read-only; answering is left to boligoen.dk).</summary>
+    public async Task<IReadOnlyList<Offer>> GetOffersAsync(CancellationToken ct = default)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/umbraco/api/offers/getofferlist");
+        req.Headers.Referrer = new Uri(BaseAddress, "/min-side/boligtilbud/");
+        req.Headers.Accept.ParseAdd("application/json");
+        using var res = await _http.SendAsync(req, ct);
+        if (res.StatusCode != HttpStatusCode.OK)
+            throw new InvalidOperationException($"getofferlist failed (HTTP {(int)res.StatusCode}).");
+        return await res.Content.ReadFromJsonAsync<List<Offer>>(Json, ct) ?? [];
+    }
+
     private static string? ExtractUfprtAfter(string html, string marker)
     {
         var i = html.IndexOf(marker, StringComparison.Ordinal);

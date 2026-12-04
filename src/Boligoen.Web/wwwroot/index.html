@@ -49,6 +49,11 @@
     <div class="legend"><span><i class="c-free"></i>Ledig</span><span><i class="c-lim"></i>Tidsbegrænset</span><span><i class="c-short"></i>Kort ventetid</span></div>
   </div>
   <div class="side">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabList" aria-selected="true">Ledige lejemål</button>
+      <button type="button" role="tab" id="tabOffers" aria-selected="false">Mine tilbud <span id="offCount"></span></button>
+    </div>
+    <div class="list" id="offers" hidden></div>
     <details class="wl" id="wl" hidden><summary>Mine ventelister <span id="wlCount"></span></summary><div class="scroll" id="wlBody"></div></details>
     <div class="list" id="list"><div class="empty">Henter data…</div></div>
   </div>

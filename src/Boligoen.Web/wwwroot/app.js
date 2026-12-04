@@ -6,7 +6,7 @@ const kr = n => Math.round(n).toLocaleString('da-DK') + ' kr';
 const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
-let rows = [], short = [], waitlist = [], deps = [], sel = null;
+let rows = [], short = [], waitlist = [], offers = [], deps = [], sel = null;
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
 const map = L.map('map', { zoomControl: true }).setView([55.33, 10.3], 9);
@@ -26,8 +26,8 @@ async function load(refresh) {
 }
 
 function init(d) {
-  rows = d.listings; short = d.shortWait; waitlist = d.waitlist || [];
-  renderWaitlist();
+  rows = d.listings; short = d.shortWait; waitlist = d.waitlist || []; offers = d.offers || [];
+  renderWaitlist(); renderOffers();
   const t = new Date(d.updated).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' });
   $('sub').textContent = `${d.departmentsSearched} afdelinger søgt på boligøen.dk, opdateret ${t}`;
 
@@ -93,8 +93,38 @@ const queueTag = q => !q ? '' : q.number > 0
   ? `<span class="queue" title="${q.exact ? 'Dit nummer på ventelisten til dette lejemål' : 'Dit nummer til et tilsvarende lejemål (samme antal værelser) i afdelingen'}">Nr. ${q.number}${q.exact ? '' : '*'} i køen</span>`
   : `<span class="queue" title="Du er skrevet op, men har intet nummer endnu">På venteliste</span>`;
 
+const STATE = { 1: 'Ubesvaret' };
+const fmtDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+
+function renderOffers() {
+  $('offCount').textContent = offers.length ? `(${offers.length})` : '';
+  if (!offers.length) { $('offers').innerHTML = '<div class="empty">Du har ingen aktuelle boligtilbud.</div>'; return; }
+  $('offers').innerHTML = offers.map(o => {
+    const due = o.answerBy ? new Date(o.answerBy) : null;
+    const days = due ? Math.ceil((due - new Date()) / 864e5) : null;
+    const img = /^https:\/\/boligoen\.dk\//.test(o.image || '') ? `<img class="photo" src="${esc(o.image)}" alt="${esc(o.department)}" loading="lazy" onerror="this.remove()">` : '';
+    return `<article class="card offer" data-k="${esc(o.departmentKey)}">${img}
+      <h3>${esc(o.address)}</h3>
+      <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
+      ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
+      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${STATE[o.state] ? ' · ' + STATE[o.state] : ''}</div></div>
+        <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
+      <div class="links">${/^https:\/\/boligoen\.dk\/Media\//.test(o.floorPlan || '') ? `<a class="plan" href="${esc(o.floorPlan)}" target="_blank" rel="noopener">Plantegning</a>` : ''}
+        <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">Se og besvar på boligøen.dk</a>
+        ${o.lat ? `<button type="button" class="btn small" data-lat="${o.lat}" data-lng="${o.lng}">Vis på kort</button>` : ''}</div>
+    </article>`;
+  }).join('');
+}
+
+function showTab(t) {
+  const off = t === 'offers';
+  $('tabList').setAttribute('aria-selected', !off); $('tabOffers').setAttribute('aria-selected', off);
+  $('offers').hidden = !off; $('list').hidden = off; $('wl').hidden = off || !waitlist.length;
+  try { history.replaceState(null, '', off ? '#tilbud' : location.pathname); } catch {}
+}
+
 function renderWaitlist() {
-  $('wl').hidden = !waitlist.length;
+  $('wl').hidden = !waitlist.length || !$('offers').hidden;
   if (!waitlist.length) return;
   const n = waitlist.filter(w => w.number > 0).map(w => w.number);
   $('wlCount').textContent = `(${waitlist.length} lejemål i ${new Set(waitlist.map(w => w.departmentKey)).size} afdelinger${n.length ? ', bedst nr. ' + Math.min(...n) : ''})`;
@@ -161,6 +191,14 @@ $('reset').onclick = () => {
   update(true);
 };
 $('refresh').onclick = () => load(true);
+$('tabList').onclick = () => showTab('list');
+$('tabOffers').onclick = () => showTab('offers');
+$('offers').addEventListener('click', e => {
+  const b = e.target.closest('button[data-lat]'); if (!b) return;
+  map.setView([+b.dataset.lat, +b.dataset.lng], 15);
+  if (innerWidth <= 820) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+if (location.hash === '#tilbud') showTab('offers');
 if (matchMedia('(max-width:820px)').matches) $('filtersWrap').open = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 load(false);
