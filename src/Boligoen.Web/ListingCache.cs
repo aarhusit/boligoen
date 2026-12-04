@@ -33,7 +33,16 @@ public sealed class ListingCache(IOptions<BoligoenOptions> options, TimeProvider
             using var client = new BoligoenClient();
             await client.LoginAsync(o.Username, o.Password, ct);
             var departments = await client.SearchAsync(ct: ct);
-            _snapshot = Listings.Build(departments, time.GetUtcNow());
+            IReadOnlyList<WaitlistDepartment> waitlist = [];
+            try
+            {
+                waitlist = await client.GetWaitlistAsync(ct);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
+            {
+                log.LogWarning(ex, "Waiting list could not be fetched; showing listings without queue numbers");
+            }
+            _snapshot = Listings.Build(departments, time.GetUtcNow(), waitlist);
             log.LogInformation("Refreshed: {Departments} departments, {Listings} free tenancies", departments.Count, _snapshot.Listings.Count);
             return _snapshot;
         }

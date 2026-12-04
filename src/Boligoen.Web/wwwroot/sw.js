@@ -1,5 +1,5 @@
 // App shell cache-first, listings network-first with the last good copy as offline fallback.
-const CACHE = 'boligoen-v3';
+const CACHE = 'boligoen-v4';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));

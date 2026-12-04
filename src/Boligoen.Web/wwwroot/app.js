@@ -6,7 +6,7 @@ const kr = n => Math.round(n).toLocaleString('da-DK') + ' kr';
 const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
-let rows = [], short = [], deps = [], sel = null;
+let rows = [], short = [], waitlist = [], deps = [], sel = null;
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
 const map = L.map('map', { zoomControl: true }).setView([55.33, 10.3], 9);
@@ -26,7 +26,8 @@ async function load(refresh) {
 }
 
 function init(d) {
-  rows = d.listings; short = d.shortWait;
+  rows = d.listings; short = d.shortWait; waitlist = d.waitlist || [];
+  renderWaitlist();
   const t = new Date(d.updated).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' });
   $('sub').textContent = `${d.departmentsSearched} afdelinger søgt på boligøen.dk, opdateret ${t}`;
 
@@ -54,11 +55,11 @@ function setMax(id, v, step) {
 
 function filtered() {
   const rooms = +$('fRooms').value, sqm = +$('fSqm').value, rent = +$('fRent').value, dep = +$('fDep').value;
-  const area = $('fArea').value, elev = $('fElev').checked, perm = $('fPerm').checked;
+  const area = $('fArea').value, elev = $('fElev').checked, perm = $('fPerm').checked, queue = $('fQueue').checked;
   const mv = $('fMove').value ? new Date($('fMove').value + 'T00:00') : null;
   return rows.filter(r => r.kinds.some(k => st.kinds.has(k)) && st.types.has(r.type)
     && r.rooms >= rooms && r.sqm >= sqm && r.rent <= rent && r.deposit <= dep
-    && (!area || r.zip === area) && (!elev || r.elevator) && (!perm || !r.limitedUntil)
+    && (!area || r.zip === area) && (!elev || r.elevator) && (!perm || !r.limitedUntil) && (!queue || r.queue)
     && (!mv || !pd(r.moveIn) || pd(r.moveIn) <= mv));
 }
 
@@ -71,7 +72,7 @@ function update(fit) {
   const f = filtered(), g = {}, area = $('fArea').value;
   f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, pets: r.pets, image: r.image, rows: [] }).rows.push(r));
   deps = Object.values(g);
-  if (st.kinds.has('short'))
+  if (st.kinds.has('short') && !$('fQueue').checked)
     short.filter(s => !area || s.zip === area).forEach(s => deps.push({ key: s.departmentKey, name: s.department, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, image: s.image, short: true, rows: [] }));
   const cheapest = d => d.rows.length ? Math.min(...d.rows.map(r => r.rent)) : Infinity;
   deps.sort((a, b) => cheapest(a) - cheapest(b));
@@ -88,13 +89,27 @@ const color = d => d.short ? KIND.short[1] : d.rows.some(r => r.kinds.includes('
 const planLinks = r => (r.floorPlans || []).filter(u => /^https:\/\/boligoen\.dk\/Media\//.test(u))
   .map((u, i, a) => `<br><a class="plan" href="${esc(u)}" target="_blank" rel="noopener">Plantegning${a.length > 1 ? ' ' + (i + 1) : ''} (${/\.pdf$/i.test(u) ? 'PDF' : 'billede'})</a>`).join('');
 
+const queueTag = q => !q ? '' : q.number > 0
+  ? `<span class="queue" title="${q.exact ? 'Dit nummer på ventelisten til dette lejemål' : 'Dit nummer til et tilsvarende lejemål (samme antal værelser) i afdelingen'}">Nr. ${q.number}${q.exact ? '' : '*'} i køen</span>`
+  : `<span class="queue" title="Du er skrevet op, men har intet nummer endnu">På venteliste</span>`;
+
+function renderWaitlist() {
+  $('wl').hidden = !waitlist.length;
+  if (!waitlist.length) return;
+  const n = waitlist.filter(w => w.number > 0).map(w => w.number);
+  $('wlCount').textContent = `(${waitlist.length} lejemål i ${new Set(waitlist.map(w => w.departmentKey)).size} afdelinger${n.length ? ', bedst nr. ' + Math.min(...n) : ''})`;
+  $('wlBody').innerHTML = `<table><thead><tr><th>Afdeling</th><th>Vær.</th><th>m²</th><th>Husleje</th><th>Nr.</th></tr></thead><tbody>${
+    [...waitlist].sort((a, b) => (a.number || 1e9) - (b.number || 1e9)).map(w => `<tr><td>${esc(w.department)}<div class="d">${esc(w.zip)} ${esc(w.city)}</div></td><td>${w.rooms}</td><td>${Math.round(w.sqm)}</td><td class="num">${kr(w.rent)}</td><td class="num"><b>${w.number || '–'}</b></td></tr>`).join('')
+  }</tbody></table><p class="d">Nr. er din plads i køen (PrioNo fra boligøen.dk). * i listen betyder et tilsvarende lejemål i samme afdeling, ikke præcis det ledige.</p>`;
+}
+
 function renderList() {
   if (!deps.length) { $('list').innerHTML = '<div class="empty">Ingen lejemål passer til filtrene.</div>'; return; }
   $('list').innerHTML = deps.map(d => `<article class="card${d.key === sel ? ' on' : ''}" data-k="${esc(d.key)}">
     ${/^https:\/\/boligoen\.dk\//.test(d.image || '') ? `<img class="photo" src="${esc(d.image)}" alt="${esc(d.name)}" loading="lazy" decoding="async" onerror="this.remove()">` : ''}
     <h3>${esc(d.name)}</h3><div class="meta">${esc(d.zip)} ${esc(d.city)} · ${d.short ? 'Kort ventetid, ingen enkelte lejemål listet' : d.rows.length + ' lejemål'}</div>
     ${d.rows.sort((a, b) => a.rent - b.rent).map(r => `<div class="ten">
-      <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}</div><div class="p">${kr(r.rent)}</div>
+      <div>${r.kinds.map(k => `<span class="tag" style="background:${KIND[k][1]}">${KIND[k][0]}</span>`).join('')}${esc(r.address)}${queueTag(r.queue)}</div><div class="p">${kr(r.rent)}</div>
       <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}${planLinks(r)}</div>
       <div class="p d">netto ${kr(r.rentNet)}<br>dep. ${kr(r.deposit)}</div></div>`).join('')}
     ${d.pets ? `<div class="meta" style="margin-top:6px">Husdyr: ${esc(d.pets)}</div>` : ''}
@@ -140,7 +155,7 @@ for (const [id, key, attr] of [['fKind', 'kinds', 'k'], ['fType', 'types', 't']]
 $('reset').onclick = () => {
   ['fRooms', 'fSqm'].forEach(i => $(i).value = $(i).min);
   ['fRent', 'fDep'].forEach(i => $(i).value = $(i).max);
-  $('fArea').value = ''; $('fMove').value = ''; $('fElev').checked = $('fPerm').checked = false;
+  $('fArea').value = ''; $('fMove').value = ''; $('fElev').checked = $('fPerm').checked = $('fQueue').checked = false;
   st.kinds = new Set(Object.keys(KIND)); st.types = new Set(rows.map(r => r.type));
   document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', 'true'));
   update(true);
