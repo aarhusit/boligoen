@@ -60,7 +60,8 @@ public static partial class Listings
     {
         var byKey = departments.DistinctBy(d => d.Key).ToDictionary(d => d.Key);
         var offerItems = (offers ?? [])
-            .OrderBy(o => o.AnswerDate ?? DateTime.MaxValue)
+            .OrderBy(o => o.DateAvailable ?? DateTime.MaxValue)
+            .ThenBy(o => o.AnswerDate ?? DateTime.MaxValue)
             .Select(o => ToOffer(o, byKey.GetValueOrDefault($"{o.CompanyNo}_{o.DepartmentNo}")))
             .ToList();
 
