@@ -119,10 +119,10 @@ function update(fit) {
   $('oDep').textContent = kr(+$('fDep').value);
 
   const f = filtered(), g = {}, area = $('fArea').value;
-  f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, company: r.company, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, pets: r.pets, image: r.image, rows: [] }).rows.push(r));
+  f.forEach(r => (g[r.departmentKey] ??= { key: r.departmentKey, name: r.department, company: r.company, zip: r.zip, city: r.city, lat: r.lat, lng: r.lng, url: r.url, cno: r.companyNo, dno: r.departmentNo, pets: r.pets, image: r.image, rows: [] }).rows.push(r));
   deps = Object.values(g);
   if (st.kinds.has('short') && !$('fQueue').checked)
-    short.filter(s => (!area || s.zip === area) && orgMatch(s) && idMatch(s.departmentKey, idPrefix()) && idPrefix().split('_').length < 3).forEach(s => deps.push({ key: s.departmentKey, name: s.department, company: s.company, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, image: s.image, short: true, rows: [] }));
+    short.filter(s => (!area || s.zip === area) && orgMatch(s) && idMatch(s.departmentKey, idPrefix()) && idPrefix().split('_').length < 3).forEach(s => deps.push({ key: s.departmentKey, name: s.department, company: s.company, zip: s.zip, city: s.city, lat: s.lat, lng: s.lng, url: s.url, cno: s.companyNo, dno: s.departmentNo, image: s.image, short: true, rows: [] }));
   const cheapest = d => d.rows.length ? Math.min(...d.rows.map(r => r.rent)) : Infinity;
   deps.sort((a, b) => cheapest(a) - cheapest(b));
 
@@ -203,7 +203,14 @@ function renderList() {
       <div class="d">${esc(r.type)}, ${r.rooms} vær., ${r.sqm} m²${r.elevator ? ', elevator' : ''}<br>Indflytning ${esc(r.moveIn || 'ukendt')}${r.limitedUntil ? ', slutdato ' + esc(r.limitedUntil) : ''}${planLinks(r)}<br><span class="lid" title="Lejemåls-ID: boligselskab_afdeling_lejemål (${esc(r.company)}, afd. ${r.departmentNo}, lejemål ${r.tenancyNo})">${esc(r.id)}</span></div>
       <div class="p d">netto ${kr(r.rentNet)}<br>dep. ${kr(r.deposit)}</div></div>`).join('')}
     ${d.pets ? `<div class="meta" style="margin-top:6px">Husdyr: ${esc(d.pets)}</div>` : ''}
-    ${d.url ? `<div style="margin-top:6px"><a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a></div>` : ''}</div></article>`; }).join('');
+    ${links(d)}</div></article>`; }).join('');
+}
+
+// "Afdelingens side" (own site) and the department's search page on boligoen.dk.
+function links(d) {
+  const a = [d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">Afdelingens side</a>` : '',
+    d.cno && d.dno ? `<a href="https://boligoen.dk/soeg-bolig/?cno=${encodeURIComponent(d.cno)}&amp;dno=${encodeURIComponent(d.dno)}" target="_blank" rel="noopener">boligoen.dk</a>` : ''].filter(Boolean);
+  return a.length ? `<div style="margin-top:6px">${a.join(' · ')}</div>` : '';
 }
 
 // Distinct move-in dates, earliest first: "01-12-2026, 15-12-2026 og 2 andre".
