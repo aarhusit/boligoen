@@ -144,6 +144,14 @@ const queueTag = q => !q ? '' : q.number > 0
 
 const STATE = { 1: 'Ubesvaret' };
 const fmtDay = s => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+// Whole calendar days from today (local time) to a yyyy-MM-dd date: "i dag", "om 1 dag", "for 3 dage siden".
+const fromNow = s => {
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || ''); if (!m) return '';
+  const now = new Date();
+  const n = Math.round((Date.UTC(+m[1], m[2] - 1, +m[3]) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  const d = Math.abs(n) === 1 ? 'dag' : 'dage';
+  return n === 0 ? 'i dag' : n > 0 ? `om ${n} ${d}` : `for ${-n} ${d} siden`;
+};
 
 function renderOffers() {
   $('offCount').textContent = offers.length ? `(${offers.length})` : '';
@@ -157,7 +165,7 @@ function renderOffers() {
       <h3>${esc(o.address)}</h3>
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
-      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${STATE[o.state] ? ' · ' + STATE[o.state] : ''}</div></div>
+      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` (${fromNow(o.availableFrom)})` : ''}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${STATE[o.state] ? ' · ' + STATE[o.state] : ''}</div></div>
         <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
       <div class="links">${/^https:\/\/boligoen\.dk\/Media\//.test(o.floorPlan || '') ? `<a class="plan" href="${esc(o.floorPlan)}" target="_blank" rel="noopener">Plantegning</a>` : ''}
         <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">Se og besvar på boligøen.dk</a>

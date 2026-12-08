@@ -67,3 +67,20 @@ public class OfferTests
         Assert.Equal((55.37, 10.43), (o.Lat!.Value, o.Lng!.Value));
     }
 }
+
+public class OfferOrderTests
+{
+    [Fact]
+    public void Offers_are_sorted_by_available_from_then_rent_unknown_date_last()
+    {
+        var offers = JsonSerializer.Deserialize<List<Offer>>("""
+            [ { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 1, "DateAvailable": "2027-03-01T00:00:00", "Tenancy": { "RentNet": 5000 } },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 2, "Tenancy": { "RentNet": 3000 } },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 3, "DateAvailable": "2027-01-15T00:00:00", "Tenancy": { "RentNet": 6000 } },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 4, "DateAvailable": "2027-01-15T00:00:00", "Tenancy": { "RentNet": 4000 } } ]
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var keys = Listings.Build([], DateTimeOffset.UnixEpoch, null, offers).Offers.Select(o => o.Key);
+        Assert.Equal(["1_1_4", "1_1_3", "1_1_1", "1_1_2"], keys);
+    }
+}
