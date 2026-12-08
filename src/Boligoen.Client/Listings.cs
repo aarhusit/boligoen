@@ -60,9 +60,9 @@ public static partial class Listings
     {
         var byKey = departments.DistinctBy(d => d.Key).ToDictionary(d => d.Key);
         var offerItems = (offers ?? [])
-            .OrderBy(o => o.DateAvailable ?? DateTime.MaxValue)
-            .ThenBy(o => o.AnswerDate ?? DateTime.MaxValue)
             .Select(o => ToOffer(o, byKey.GetValueOrDefault($"{o.CompanyNo}_{o.DepartmentNo}")))
+            .OrderBy(o => o.AvailableFrom ?? "9999-12-31") // yyyy-MM-dd sorts as a date; unknown last
+            .ThenBy(o => o.RentTotal)
             .ToList();
 
         var wishes = (waitlist ?? [])
