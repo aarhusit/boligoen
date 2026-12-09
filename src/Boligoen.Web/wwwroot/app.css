@@ -36,6 +36,7 @@ select,input[type=date],input[type=text]{width:100%;font-size:16px;padding:5px 8
 .card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);cursor:pointer}
 .card.on{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}
 .photo{display:block;width:calc(100% + 28px);margin:-12px -14px 10px;aspect-ratio:16/9;object-fit:cover;border-radius:10px 10px 0 0;background:var(--panel)}
+iframe.photo.sv{border:0}
 .tip-photo{display:block;width:200px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;margin-bottom:4px}
 .card{overflow:hidden}
 .card h3{font-size:17px;line-height:1.2;margin:0 0 2px}

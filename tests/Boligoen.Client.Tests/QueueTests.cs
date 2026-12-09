@@ -65,7 +65,20 @@ public class OfferTests
         Assert.Equal(("2027-02-01", "2026-12-03", new DateTime(2026, 12, 10, 23, 59, 0)), (o.AvailableFrom, o.OfferDate, o.AnswerBy!.Value));
         Assert.Equal("https://boligoen.dk/Media/BoligExtra/Floorplans/167/320/264/01-320-32005.pdf", o.FloorPlan);
         Assert.Equal((55.37, 10.43), (o.Lat!.Value, o.Lng!.Value));
+        Assert.Equal("Carl Blochs Vej 35", o.Street);
+        Assert.False(o.AtAddress);
     }
+
+    [Theory]
+    [InlineData("Asser Rigs Vej 12, 3. 3", "Asser Rigs Vej 12")]
+    [InlineData("Carl Blochs Vej 35, 2. mf.", "Carl Blochs Vej 35")]
+    [InlineData("Carl Blochs Vej 35 st. tv", "Carl Blochs Vej 35")]
+    [InlineData("Vestergade 12A, 1. th", "Vestergade 12A")]
+    [InlineData("Vestergade 12 B, 1. th", "Vestergade 12 B")]
+    [InlineData("H.C. Andersens Vej 7 1. 2", "H.C. Andersens Vej 7")]
+    [InlineData("Sdr. Boulevard 105", "Sdr. Boulevard 105")]
+    public void Street_address_drops_floor_and_door(string address, string street) =>
+        Assert.Equal(street, Listings.StreetAddress(address));
 }
 
 public class OfferOrderTests

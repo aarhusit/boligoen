@@ -7,7 +7,7 @@ const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? 
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
 let me = null; // logged-in member, or null when browsing anonymously
-let rows = [], short = [], waitlist = [], offers = [], deps = [], sel = null;
+let rows = [], short = [], waitlist = [], offers = [], deps = [], sel = null, selOffer = null, tab = 'list';
 const open = new Set(); // department cards the user has unfolded
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
@@ -160,8 +160,9 @@ function renderOffers() {
   $('offers').innerHTML = offers.map(o => {
     const due = o.answerBy ? new Date(o.answerBy) : null;
     const days = due ? Math.ceil((due - new Date()) / 864e5) : null;
-    const img = /^https:\/\/boligoen\.dk\//.test(o.image || '') ? `<img class="photo" src="${esc(o.image)}" alt="${esc(o.department)}" loading="lazy" onerror="this.remove()">` : '';
-    return `<article class="card offer" data-k="${esc(o.departmentKey)}">${img}
+    const img = o.atAddress ? streetView(o)
+      : /^https:\/\/boligoen\.dk\//.test(o.image || '') ? `<img class="photo" src="${esc(o.image)}" alt="${esc(o.department)}" loading="lazy" onerror="this.remove()">` : '';
+    return `<article class="card offer${o.key === selOffer ? ' on' : ''}" data-k="${esc(o.departmentKey)}" data-o="${esc(o.key)}">${img}
       <h3>${esc(o.address)}</h3>
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
@@ -169,16 +170,25 @@ function renderOffers() {
         <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
       <div class="links">${/^https:\/\/boligoen\.dk\/Media\//.test(o.floorPlan || '') ? `<a class="plan" href="${esc(o.floorPlan)}" target="_blank" rel="noopener">Plantegning</a>` : ''}
         <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">Se og besvar på boligøen.dk</a>
-        ${o.lat ? `<button type="button" class="btn small" data-lat="${o.lat}" data-lng="${o.lng}">Vis på kort</button>` : ''}</div>
+        ${o.atAddress ? `<a href="${esc(svLink(o))}" target="_blank" rel="noopener">Åbn i Street View</a>` : ''}
+        ${o.lat ? `<button type="button" class="btn small" data-o="${esc(o.key)}">Vis på kort</button>` : ''}</div>
     </article>`;
   }).join('');
 }
 
+// Google Street View at the offer's address: the keyless embed Google's own "Embed a map" makes, plus a plain link.
+const ll = o => `${(+o.lat).toFixed(6)},${(+o.lng).toFixed(6)}`;
+const svLink = o => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll(o)}`;
+const streetView = o => `<iframe class="photo sv" title="Street View: ${esc(o.street)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen
+  src="https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d${(+o.lat).toFixed(6)}!2d${(+o.lng).toFixed(6)}!4f0!5f1"></iframe>`;
+
 function showTab(t) {
   const off = t === 'offers';
+  tab = off ? 'offers' : 'list';
   $('tabList').setAttribute('aria-selected', !off); $('tabOffers').setAttribute('aria-selected', off);
   $('offers').hidden = !off; $('list').hidden = off; $('wl').hidden = off || !waitlist.length;
   try { history.replaceState(null, '', off ? '#tilbud' : location.pathname); } catch {}
+  renderMap(true);
 }
 
 function renderWaitlist() {
@@ -220,8 +230,29 @@ function moveSummary(rs) {
   return ds.length <= 3 ? ds.join(', ') : `${ds.slice(0, 2).join(', ')} og ${ds.length - 2} andre`;
 }
 
+// On "Mine tilbud" the map shows the offers, each on its own street address.
+function renderOfferMap(fit) {
+  const pts = [];
+  offers.filter(o => o.lat && o.lng).forEach(o => {
+    const on = o.key === selOffer;
+    L.circleMarker([o.lat, o.lng], { radius: 10, color: on ? '#000' : '#fff', weight: on ? 3 : 1.5, fillColor: '#c0392b', fillOpacity: .9 })
+      .bindTooltip(`${esc(o.atAddress ? o.street : o.department)} · ${esc(o.zip)} ${esc(o.city)}<br>${o.rooms} vær., ${o.sqm} m² · ${kr(o.rentTotal)}${o.atAddress ? '' : '<br><i>Afdelingens placering</i>'}`)
+      .on('click', () => pickOffer(o.key, true))
+      .addTo(layer);
+    pts.push([o.lat, o.lng]);
+  });
+  if (fit && pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+}
+
+function pickOffer(k, scroll) {
+  selOffer = k;
+  renderOffers(); renderMap(false);
+  if (scroll) document.querySelector(`.card[data-o="${CSS.escape(k)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
 function renderMap(fit) {
   layer.clearLayers();
+  if (tab === 'offers') return renderOfferMap(fit);
   const pts = [];
   deps.filter(d => d.lat && d.lng).forEach(d => {
     const on = d.key === sel;
@@ -273,8 +304,10 @@ $('refresh').onclick = () => load(true);
 $('tabList').onclick = () => showTab('list');
 $('tabOffers').onclick = () => showTab('offers');
 $('offers').addEventListener('click', e => {
-  const b = e.target.closest('button[data-lat]'); if (!b) return;
-  map.setView([+b.dataset.lat, +b.dataset.lng], 15);
+  const b = e.target.closest('button[data-o]'); if (!b) return;
+  const o = offers.find(x => x.key === b.dataset.o); if (!o) return;
+  pickOffer(o.key, false);
+  map.setView([o.lat, o.lng], 17);
   if (innerWidth <= 820) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 if (location.hash === '#tilbud') showTab('offers');
