@@ -52,7 +52,9 @@ public sealed record OfferItem(
     string Key, string DepartmentKey, string Department, string? Company, string Address, string Zip, string City,
     int Rooms, int Sqm, decimal RentNet, decimal RentTotal, decimal Deposit,
     string? AvailableFrom, string? OfferDate, DateTime? AnswerBy, int State,
-    string? FloorPlan, string? Image, double? Lat, double? Lng);
+    string? FloorPlan, string? Image, double? Lat, double? Lng,
+    string Street, // street + house number without floor/door, e.g. "Asser Rigs Vej 12"; what gets geocoded
+    bool AtAddress = false); // true when Lat/Lng is the address itself, false when it is the department's map point
 
 public static partial class Listings
 {
@@ -111,7 +113,16 @@ public static partial class Listings
             Clean($"{o.Address} {o.Location}"), zip, city,
             t?.Rooms ?? 0, t?.BbrSqm ?? 0, t?.RentNet ?? 0, total, t?.Deposit ?? 0,
             Day(o.DateAvailable), Day(o.OfferDate), o.AnswerDate, o.OfferState,
-            MediaUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng);
+            MediaUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng,
+            StreetAddress($"{o.Address} {o.Location}"));
+    }
+
+    /// <summary>"Asser Rigs Vej 12, 3. 3" / "Carl Blochs Vej 35 st. tv" -> "Asser Rigs Vej 12" / "Carl Blochs Vej 35".</summary>
+    public static string StreetAddress(string? address)
+    {
+        var s = Clean(address).Split(',')[0].Trim();
+        var m = HouseNumber().Match(s);
+        return m.Success ? m.Groups[1].Value : s;
     }
 
     internal static QueuePosition? FindQueue(Tenancy t, IReadOnlyList<WaitlistEntry> wishes)
@@ -184,6 +195,7 @@ public static partial class Listings
         Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.ToString() : null;
 
     [GeneratedRegex(@"(\d{4})\s*(.*)")] private static partial Regex ZipRegex();
+    [GeneratedRegex(@"^(.*?\p{L}.*?\s\d+(?:\s?[A-Za-zÆØÅæøå](?![\p{L}.]))?)(?![\d])")] private static partial Regex HouseNumber();
     [GeneratedRegex("<[^>]+>")] private static partial Regex Tags();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
 }

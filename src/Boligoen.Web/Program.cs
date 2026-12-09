@@ -9,6 +9,13 @@ builder.Services.Configure<BoligoenOptions>(builder.Configuration.GetSection("Bo
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<UserSessions>();
 builder.Services.AddSingleton<PublicSearch>();
+builder.Services.AddSingleton<Geocoder>();
+builder.Services.AddHttpClient(Geocoder.ClientName, c =>
+{
+    c.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("boligoen-pwa/1.0 (+https://github.com/aarhusit/boligoen)");
+    c.DefaultRequestHeaders.AcceptLanguage.ParseAdd("da");
+});
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.WriteIndented = false);
 
 // Coolify's proxy terminates TLS; trust its X-Forwarded-* so cookies get Secure and rate limits see the real client IP.
@@ -89,7 +96,7 @@ app.MapGet("/api/me", (HttpContext http, UserSessions sessions) =>
         : Results.Unauthorized());
 
 // Public listings for everyone; queue numbers, waiting list and offers only for a logged-in session.
-app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, PublicSearch search, bool? refresh, CancellationToken ct) =>
+app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, PublicSearch search, Geocoder geocoder, bool? refresh, CancellationToken ct) =>
 {
     var force = refresh == true;
     http.Response.Headers.CacheControl = "no-store";
@@ -110,7 +117,9 @@ app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, Publ
             http.Response.Cookies.Delete(UserSessions.CookieName, new CookieOptions { Path = "/" });
             http.Response.Headers["X-Session"] = "expired";
         }
-        return Results.Ok(Listings.Build(departments, updated, personal?.Waitlist, personal?.Offers));
+        var snapshot = Listings.Build(departments, updated, personal?.Waitlist, personal?.Offers);
+        // Offers sit on their own street address; listings keep the department's point.
+        return Results.Ok(snapshot.Offers.Count == 0 ? snapshot : snapshot with { Offers = await geocoder.PlaceAsync(snapshot.Offers, ct) });
     }
     catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException)
     {
