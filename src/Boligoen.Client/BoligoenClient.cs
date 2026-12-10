@@ -99,6 +99,24 @@ public sealed partial class BoligoenClient : IDisposable
         return await res.Content.ReadFromJsonAsync<List<Offer>>(Json, ct) ?? [];
     }
 
+    /// <summary>
+    /// Downloads an offer letter PDF (OfferPdfLink, e.g. /umbraco/incom/filesurface/GetOfferFile?...) with this session's
+    /// cookies. Only boligoen.dk links; returns null when the site sends anything but a PDF.
+    /// </summary>
+    public async Task<byte[]?> GetOfferPdfAsync(string link, CancellationToken ct = default)
+    {
+        var url = Listings.SiteUrl(link) ?? throw new ArgumentException("Not a boligoen.dk link.", nameof(link));
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.Referrer = new Uri(BaseAddress, "/min-side/boligtilbud/");
+        using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (res.StatusCode != HttpStatusCode.OK) return null;
+        if (res.Content.Headers.ContentLength > MaxPdfBytes) return null;
+        var bytes = await res.Content.ReadAsByteArrayAsync(ct);
+        return bytes.Length is > 4 and <= MaxPdfBytes && bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8) ? bytes : null;
+    }
+
+    private const int MaxPdfBytes = 20 * 1024 * 1024;
+
     private static string? ExtractUfprtAfter(string html, string marker)
     {
         var i = html.IndexOf(marker, StringComparison.Ordinal);

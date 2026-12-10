@@ -100,6 +100,15 @@ public sealed class UserSession(BoligoenClient client, Member member, TimeProvid
         }
     }
 
+    /// <summary>The offer letter PDF for one of this member's own offers (key companyNo_departmentNo_tenancyNo), or null.</summary>
+    public async Task<byte[]?> GetOfferPdfAsync(string key, CancellationToken ct)
+    {
+        var data = await GetAsync(false, ct);
+        var offer = data.Offers.FirstOrDefault(o => $"{o.CompanyNo}_{o.DepartmentNo}_{o.TenancyNo}" == key);
+        if (offer?.OfferPdfLink is not { Length: > 0 } link || Listings.SiteUrl(link) is null) return null;
+        return await client.GetOfferPdfAsync(link, ct);
+    }
+
     // A forced refresh still waits a minute, so the button can't hammer the site.
     private bool IsFresh(PersonalData? d, bool force) =>
         d is not null && time.GetUtcNow() - d.Updated < (force ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(options.RefreshMinutes));

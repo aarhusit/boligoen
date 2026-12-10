@@ -28,6 +28,8 @@ Login attempts are limited to 10 per 5 minutes per IP.
 
 Build from the repo root `Dockerfile` (port 8080). No credentials are needed in the environment. Optional settings: `Boligoen__RefreshMinutes`, `Boligoen__IdleMinutes`, `Boligoen__MaxSessions` (default 200).
 
+`Anthropic__ApiKey` (optional) turns on the "Tjek for tidsbegrænsning" button on each offer: the server fetches the offer letter PDF with the member's own session and asks Claude (claude-opus-5-5) what it says about a time-limited lease. Only the PDF is sent; results are cached in memory by the PDF's hash. CLI: `dotnet run --project src/Boligoen.Cli -- analyze-pdf tilbud.pdf`.
+
 Locally: `dotnet run --project src/Boligoen.Web` and log in on http://localhost:5177.
 
 ## CLI

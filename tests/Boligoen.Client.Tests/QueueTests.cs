@@ -150,3 +150,18 @@ public class OfferAnswerTests
         Assert.Null(items["1_1_4"]);
     }
 }
+
+public class OfferPdfAnalyzerTests
+{
+    [Fact]
+    public void Answer_is_parsed_and_days_run_from_move_in_to_latest_move_out()
+    {
+        var r = OfferPdfAnalyzer.Parse("""
+            {"time_limited":true,"move_in":"2027-01-01","end_date":"2027-03-15","latest_move_out":"2027-03-01","quote":"Tidsbegrænset udlejning til d. 15-03-2027","summary":"Tidsbegrænset."}
+            """);
+        Assert.True(r.TimeLimited);
+        Assert.Equal(59, r.Days);
+        Assert.Null(OfferPdfAnalyzer.Parse("""{"time_limited":false,"move_in":"","end_date":"","latest_move_out":"","quote":"","summary":"Nej."}""").Days);
+        Assert.Equal(73, (r with { LatestMoveOut = null }).Days);
+    }
+}
