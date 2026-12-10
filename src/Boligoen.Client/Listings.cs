@@ -175,7 +175,7 @@ public static partial class Listings
     };
 
     /// <summary>A link on boligoen.dk, made absolute: site-relative "/..." or an absolute https://boligoen.dk/ URL; anything else is dropped.</summary>
-    internal static string? SiteUrl(string? link)
+    public static string? SiteUrl(string? link)
     {
         link = link?.Trim();
         if (string.IsNullOrEmpty(link)) return null;

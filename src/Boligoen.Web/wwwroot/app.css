@@ -71,6 +71,11 @@ iframe.photo.sv{border:0}
 .btn.small{padding:5px 10px}
 .offer{cursor:default}
 .tag.no{background:#7f8c8d}
+.tl{margin-top:8px;padding:8px 10px;border-radius:8px;font-size:14px;background:#f3f4f6}
+.tl.warn{background:#fff4e0;border-left:4px solid #d98a00}
+.tl.ok{background:#e9f7ef;border-left:4px solid #16865a}
+.tl.err{background:#fdecea;border-left:4px solid #c0392b}
+.tl .q{margin-top:6px;font-style:italic;color:var(--mute)}
 .offer.old h3{color:var(--mute)}
 
 .card h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}

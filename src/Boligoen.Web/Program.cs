@@ -10,6 +10,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<UserSessions>();
 builder.Services.AddSingleton<PublicSearch>();
 builder.Services.AddSingleton<Geocoder>();
+// Reading offer letters with Claude is optional: without Anthropic:ApiKey (env Anthropic__ApiKey) the button is hidden.
+if (builder.Configuration["Anthropic:ApiKey"] is { Length: > 0 } anthropicKey)
+    builder.Services.AddSingleton(new OfferPdfAnalyzer(anthropicKey));
 builder.Services.AddHttpClient(Geocoder.ClientName, c =>
 {
     c.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
@@ -90,9 +93,9 @@ app.MapPost("/logout", (HttpContext http, UserSessions sessions) =>
     return Results.Redirect("/");
 }).DisableAntiforgery();
 
-app.MapGet("/api/me", (HttpContext http, UserSessions sessions) =>
+app.MapGet("/api/me", (HttpContext http, UserSessions sessions, IServiceProvider sp) =>
     sessions.Find(http.Request.Cookies[UserSessions.CookieName]) is { } s
-        ? Results.Ok(new { s.Member.Name })
+        ? Results.Ok(new { s.Member.Name, ReadsLetters = sp.GetService<OfferPdfAnalyzer>() is not null })
         : Results.Unauthorized());
 
 // Public listings for everyone; queue numbers, waiting list and offers only for a logged-in session.
@@ -125,6 +128,31 @@ app.MapGet("/api/listings", async (HttpContext http, UserSessions sessions, Publ
     {
         app.Logger.LogError(ex, "Fetching listings failed");
         return Results.Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+
+// Reads the member's own offer letter with Claude and reports what it says about a time-limited lease.
+// The PDF is fetched with their boligoen.dk session; only the PDF (no login data) is sent to Claude.
+app.MapPost("/api/offers/{key}/timelimit", async (string key, HttpContext http, UserSessions sessions, IServiceProvider sp, CancellationToken ct) =>
+{
+    if (!SameOrigin(http.Request)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (sp.GetService<OfferPdfAnalyzer>() is not { } analyzer) return Results.Problem("Claude er ikke sat op (Anthropic:ApiKey).", statusCode: StatusCodes.Status503ServiceUnavailable);
+    if (sessions.Find(http.Request.Cookies[UserSessions.CookieName]) is not { } session) return Results.Unauthorized();
+    if (!System.Text.RegularExpressions.Regex.IsMatch(key, @"^\d+_\d+_\d+$")) return Results.NotFound();
+    try
+    {
+        var pdf = await session.GetOfferPdfAsync(key, ct);
+        if (pdf is null) return Results.Problem("Tilbudsbrevet (PDF) kunne ikke hentes fra boligøen.dk.", statusCode: StatusCodes.Status404NotFound);
+        return Results.Ok(await analyzer.AnalyzeAsync(pdf, ct));
+    }
+    catch (SessionExpiredException)
+    {
+        return Results.Unauthorized();
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException or Anthropic.Exceptions.AnthropicException)
+    {
+        app.Logger.LogError(ex, "Reading offer letter failed");
+        return Results.Problem("Tilbudsbrevet kunne ikke læses lige nu. Prøv igen om lidt.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
 

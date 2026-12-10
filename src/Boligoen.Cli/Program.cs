@@ -10,6 +10,15 @@ var config = new ConfigurationBuilder()
     .AddEnvironmentVariables()
     .Build();
 
+// boligoen analyze-pdf <tilbud.pdf>: what the offer letter says about time-limited leases (needs Anthropic:ApiKey).
+if (args is ["analyze-pdf", var pdfPath, ..])
+{
+    if (config["Anthropic:ApiKey"] is not { Length: > 0 } key) { Console.Error.WriteLine("Mangler Anthropic:ApiKey (env Anthropic__ApiKey)."); return 1; }
+    var result = await new OfferPdfAnalyzer(key).AnalyzeAsync(await File.ReadAllBytesAsync(pdfPath));
+    Console.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions(JsonSerializerDefaults.Web) { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+    return 0;
+}
+
 var username = config["Boligoen:Username"];
 var password = config["Boligoen:Password"];
 if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))

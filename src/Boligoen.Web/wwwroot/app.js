@@ -9,6 +9,7 @@ const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a0
 let me = null; // logged-in member, or null when browsing anonymously
 let rows = [], short = [], waitlist = [], offers = [], past = [], deps = [], sel = null, selOffer = null, tab = 'list';
 const open = new Set(); // department cards the user has unfolded
+const tl = new Map(); // offer key -> { busy } | { r } | { err }: what the offer letter says about a time limit
 const shown = new Set(); // offers whose Street View / photo the user has unfolded
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
@@ -167,6 +168,27 @@ function renderOffers() {
   $('past').innerHTML = past.length ? past.map(o => offerCard(o, true)).join('') : '<div class="empty">Du har ingen tidligere tilbud.</div>';
 }
 
+// Result of reading the offer letter (PDF) with Claude: is the lease time-limited, and for how long.
+function timeLimit(o) {
+  const s = tl.get(o.key); if (!s) return '';
+  if (s.busy) return '<div class="tl">Læser tilbudsbrevet…</div>';
+  if (s.err) return `<div class="tl err">${esc(s.err)}</div>`;
+  const r = s.r;
+  if (!r.timeLimited) return `<div class="tl ok">Ingen tidsbegrænsning i tilbudsbrevet.${r.summary ? ' ' + esc(r.summary) : ''}</div>`;
+  const span = r.days != null ? `<br>Fra indflytning ${esc(fmtDay(r.moveIn))} til ${r.latestMoveOut ? 'senest fraflytning ' + esc(fmtDay(r.latestMoveOut)) : esc(fmtDay(r.endDate))}: <b>${r.days} dage (ca. ${(Math.round(r.days / 30.44 * 2) / 2).toLocaleString('da-DK')} mdr.)</b>` : '';
+  return `<div class="tl warn"><b>Tidsbegrænset lejemål.</b> ${esc(r.summary)}${span}${r.quote ? `<div class="q">“${esc(r.quote)}”</div>` : ''}</div>`;
+}
+
+async function checkTimeLimit(k) {
+  tl.set(k, { busy: true }); renderOffers();
+  try {
+    const res = await fetch(`api/offers/${encodeURIComponent(k)}/timelimit`, { method: 'POST' });
+    const body = await res.json().catch(() => ({}));
+    tl.set(k, res.ok ? { r: body } : { err: body.detail || (res.status === 401 ? 'Log ind igen for at læse tilbudsbrevet.' : 'Tilbudsbrevet kunne ikke læses.') });
+  } catch { tl.set(k, { err: 'Tilbudsbrevet kunne ikke læses.' }); }
+  renderOffers();
+}
+
 const site = u => /^https:\/\/([a-z0-9-]+\.)*boligoen\.dk\//i.test(u || '');
 
 // One offer card. Declined ("Tidligere tilbud") ones get a "Du sagde nej" tag instead of the answer deadline.
@@ -183,6 +205,7 @@ function offerCard(o, old) {
       <h3>${esc(o.address)}</h3>
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${old ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : ''}
+      ${timeLimit(o)}
       ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
       <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` (${fromNow(o.availableFrom)})` : ''}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${!old && STATE[o.state] ? ' · ' + STATE[o.state] : ''}${o.priority ? `<br>Din plads på ventelisten: <b>nr. ${o.priority}</b>` : ''}</div></div>
         <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
@@ -190,6 +213,7 @@ function offerCard(o, old) {
         ${site(o.offerPdf) ? `<a class="plan" href="${esc(o.offerPdf)}" target="_blank" rel="noopener">Tilbud (PDF)</a>` : ''}
         <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">${old ? 'Se på boligøen.dk' : 'Se og besvar på boligøen.dk'}</a>
         ${o.atAddress ? `<a href="${esc(svLink(o))}" target="_blank" rel="noopener">Åbn i Street View</a>` : ''}
+        ${me?.readsLetters && site(o.offerPdf) && !tl.has(o.key) ? `<button type="button" class="btn small" data-tl="${esc(o.key)}">Tjek for tidsbegrænsning</button>` : ''}
         ${toggle}
         ${o.lat ? `<button type="button" class="btn small" data-o="${esc(o.key)}">Vis på kort</button>` : ''}</div>
     </article>`;
@@ -325,6 +349,8 @@ $('tabOffers').onclick = () => showTab('offers');
 $('tabPast').onclick = () => showTab('past');
 for (const id of ['offers', 'past']) $(id).addEventListener('click', e => {
   const sv = e.target.closest('button[data-sv]');
+  const t = e.target.closest('button[data-tl]');
+  if (t) { checkTimeLimit(t.dataset.tl); return; }
   if (sv) { const k = sv.dataset.sv; shown.has(k) ? shown.delete(k) : shown.add(k); renderOffers(); return; }
   const b = e.target.closest('button[data-o]'); if (!b) return;
   const o = [...offers, ...past].find(x => x.key === b.dataset.o); if (!o) return;
