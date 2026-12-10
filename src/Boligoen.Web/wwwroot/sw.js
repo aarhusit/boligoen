@@ -1,5 +1,5 @@
 // App shell cache-first. Personal data (api/*) is never cached: it lives only in the server session.
-const CACHE = 'boligoen-v14';
+const CACHE = 'boligoen-v15';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

@@ -132,4 +132,21 @@ public class OfferAnswerTests
         Assert.Null(items["1_1_2"].OfferPdf);
         Assert.Null(items["1_1_2"].FloorPlan);
     }
+
+    [Fact]
+    public void Priority_is_read_as_number_or_numeric_string_and_ignored_otherwise()
+    {
+        var offers = JsonSerializer.Deserialize<List<Offer>>("""
+            [ { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 1, "Priority": 7 },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 2, "Priority": "12" },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 3, "Priority": "ukendt" },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 4, "Priority": null } ]
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var items = Listings.Build([], DateTimeOffset.UnixEpoch, null, offers).Offers.ToDictionary(o => o.Key, o => o.Priority);
+        Assert.Equal(7, items["1_1_1"]);
+        Assert.Equal(12, items["1_1_2"]);
+        Assert.Null(items["1_1_3"]);
+        Assert.Null(items["1_1_4"]);
+    }
 }
