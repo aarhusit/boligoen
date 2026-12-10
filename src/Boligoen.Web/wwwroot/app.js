@@ -9,6 +9,7 @@ const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a0
 let me = null; // logged-in member, or null when browsing anonymously
 let rows = [], short = [], waitlist = [], offers = [], past = [], deps = [], sel = null, selOffer = null, tab = 'list';
 const open = new Set(); // department cards the user has unfolded
+const shown = new Set(); // offers whose Street View / photo the user has unfolded
 const st = { kinds: new Set(Object.keys(KIND)), types: new Set() };
 
 const map = L.map('map', { zoomControl: true }).setView([55.33, 10.3], 9);
@@ -172,9 +173,13 @@ const site = u => /^https:\/\/([a-z0-9-]+\.)*boligoen\.dk\//i.test(u || '');
 function offerCard(o, old) {
   const due = !old && o.answerBy ? new Date(o.answerBy) : null;
   const days = due ? Math.ceil((due - new Date()) / 864e5) : null;
-  const img = o.atAddress ? streetView(o)
-    : /^https:\/\/boligoen\.dk\//.test(o.image || '') ? `<img class="photo" src="${esc(o.image)}" alt="${esc(o.department)}" loading="lazy" onerror="this.remove()">` : '';
-  return `<article class="card offer${old ? ' old' : ''}${o.key === selOffer ? ' on' : ''}" data-k="${esc(o.departmentKey)}" data-o="${esc(o.key)}">${img}
+  // The picture is folded by default (a long list of big Street Views is hard to scan); the iframe is only built when unfolded.
+  const photo = /^https:\/\/boligoen\.dk\//.test(o.image || '');
+  const pic = !o.atAddress && !photo ? '' : !shown.has(o.key) ? ''
+    : o.atAddress ? streetView(o) : `<img class="photo" src="${esc(o.image)}" alt="${esc(o.department)}" loading="lazy" onerror="this.remove()">`;
+  const toggle = !o.atAddress && !photo ? ''
+    : `<button type="button" class="btn small" data-sv="${esc(o.key)}" aria-expanded="${shown.has(o.key)}">${shown.has(o.key) ? 'Skjul' : 'Vis'} ${o.atAddress ? 'Street View' : 'billede'}</button>`;
+  return `<article class="card offer${old ? ' old' : ''}${o.key === selOffer ? ' on' : ''}" data-k="${esc(o.departmentKey)}" data-o="${esc(o.key)}">${pic}
       <h3>${esc(o.address)}</h3>
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${old ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : ''}
@@ -185,6 +190,7 @@ function offerCard(o, old) {
         ${site(o.offerPdf) ? `<a class="plan" href="${esc(o.offerPdf)}" target="_blank" rel="noopener">Tilbud (PDF)</a>` : ''}
         <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">${old ? 'Se på boligøen.dk' : 'Se og besvar på boligøen.dk'}</a>
         ${o.atAddress ? `<a href="${esc(svLink(o))}" target="_blank" rel="noopener">Åbn i Street View</a>` : ''}
+        ${toggle}
         ${o.lat ? `<button type="button" class="btn small" data-o="${esc(o.key)}">Vis på kort</button>` : ''}</div>
     </article>`;
 }
@@ -318,6 +324,8 @@ $('tabList').onclick = () => showTab('list');
 $('tabOffers').onclick = () => showTab('offers');
 $('tabPast').onclick = () => showTab('past');
 for (const id of ['offers', 'past']) $(id).addEventListener('click', e => {
+  const sv = e.target.closest('button[data-sv]');
+  if (sv) { const k = sv.dataset.sv; shown.has(k) ? shown.delete(k) : shown.add(k); renderOffers(); return; }
   const b = e.target.closest('button[data-o]'); if (!b) return;
   const o = [...offers, ...past].find(x => x.key === b.dataset.o); if (!o) return;
   pickOffer(o.key, false);
