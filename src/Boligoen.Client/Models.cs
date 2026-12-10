@@ -121,7 +121,9 @@ public sealed record Offer(
     string? Location,
     string? TenancyFloorPlan,
     int OfferState,
-    OfferTenancy? Tenancy);
+    OfferTenancy? Tenancy,
+    string? Answer = null, // "Nej" once the member has declined; empty while unanswered
+    string? OfferPdfLink = null);
 
 public sealed record OfferTenancy(int Rooms, int BbrSqm, decimal Deposit, decimal RentNet, string? ZipCity, IReadOnlyList<RentLine>? Rents);
 

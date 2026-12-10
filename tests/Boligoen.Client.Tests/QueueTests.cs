@@ -97,3 +97,39 @@ public class OfferOrderTests
         Assert.Equal(["1_1_4", "1_1_3", "1_1_1", "1_1_2"], keys);
     }
 }
+
+public class OfferAnswerTests
+{
+    [Fact]
+    public void Declined_offers_are_kept_and_marked_for_tidligere_tilbud()
+    {
+        var offers = JsonSerializer.Deserialize<List<Offer>>("""
+            [ { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 1, "Answer": "Nej" },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 2, "Answer": "" },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 3 } ]
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var items = Listings.Build([], DateTimeOffset.UnixEpoch, null, offers).Offers.ToDictionary(o => o.Key);
+        Assert.Equal(3, items.Count);
+        Assert.True(items["1_1_1"].Declined);
+        Assert.Equal("Nej", items["1_1_1"].Answer);
+        Assert.False(items["1_1_2"].Declined);
+        Assert.Null(items["1_1_2"].Answer);
+        Assert.False(items["1_1_3"].Declined);
+    }
+
+    [Fact]
+    public void Offer_pdf_and_floor_plan_links_point_to_boligoen_only()
+    {
+        var offers = JsonSerializer.Deserialize<List<Offer>>("""
+            [ { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 1, "OfferPdfLink": "/umbraco/api/offers/getofferpdf?id=42", "TenancyFloorPlan": "/Media/x.pdf" },
+              { "CompanyNo": 1, "DepartmentNo": 1, "TenancyNo": 2, "OfferPdfLink": "https://evil.example/x.pdf", "TenancyFloorPlan": "javascript:alert(1)" } ]
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var items = Listings.Build([], DateTimeOffset.UnixEpoch, null, offers).Offers.ToDictionary(o => o.Key);
+        Assert.Equal("https://boligoen.dk/umbraco/api/offers/getofferpdf?id=42", items["1_1_1"].OfferPdf);
+        Assert.Equal("https://boligoen.dk/Media/x.pdf", items["1_1_1"].FloorPlan);
+        Assert.Null(items["1_1_2"].OfferPdf);
+        Assert.Null(items["1_1_2"].FloorPlan);
+    }
+}

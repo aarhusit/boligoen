@@ -54,7 +54,13 @@ public sealed record OfferItem(
     string? AvailableFrom, string? OfferDate, DateTime? AnswerBy, int State,
     string? FloorPlan, string? Image, double? Lat, double? Lng,
     string Street, // street + house number without floor/door, e.g. "Asser Rigs Vej 12"; what gets geocoded
-    bool AtAddress = false); // true when Lat/Lng is the address itself, false when it is the department's map point
+    bool AtAddress = false, // true when Lat/Lng is the address itself, false when it is the department's map point
+    string? Answer = null,
+    string? OfferPdf = null)
+{
+    /// <summary>The member said no: shown under "Tidligere tilbud" instead of the current offers.</summary>
+    public bool Declined => string.Equals(Answer?.Trim(), "Nej", StringComparison.OrdinalIgnoreCase);
+}
 
 public static partial class Listings
 {
@@ -113,8 +119,8 @@ public static partial class Listings
             Clean($"{o.Address} {o.Location}"), zip, city,
             t?.Rooms ?? 0, t?.BbrSqm ?? 0, t?.RentNet ?? 0, total, t?.Deposit ?? 0,
             Day(o.DateAvailable), Day(o.OfferDate), o.AnswerDate, o.OfferState,
-            MediaUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng,
-            StreetAddress($"{o.Address} {o.Location}"));
+            SiteUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng,
+            StreetAddress($"{o.Address} {o.Location}"), Answer: NullIfEmpty(Clean(o.Answer)), OfferPdf: SiteUrl(o.OfferPdfLink));
     }
 
     /// <summary>"Asser Rigs Vej 12, 3. 3" / "Carl Blochs Vej 35 st. tv" -> "Asser Rigs Vej 12" / "Carl Blochs Vej 35".</summary>
@@ -159,6 +165,16 @@ public static partial class Listings
     }
 
     /// <summary>Absolute boligoen.dk URL for a site-relative /Media/ path; anything else is dropped.</summary>
+    /// <summary>A link on boligoen.dk, made absolute: site-relative "/..." or an absolute https://boligoen.dk/ URL; anything else is dropped.</summary>
+    internal static string? SiteUrl(string? link)
+    {
+        link = link?.Trim();
+        if (string.IsNullOrEmpty(link)) return null;
+        if (link.StartsWith('/') && !link.StartsWith("//")) return new Uri(BoligoenClient.BaseAddress, link).AbsoluteUri;
+        return Uri.TryCreate(link, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps
+            && (u.Host == BoligoenClient.BaseAddress.Host || u.Host.EndsWith("." + BoligoenClient.BaseAddress.Host)) ? u.AbsoluteUri : null;
+    }
+
     internal static string? MediaUrl(string? link) =>
         link?.StartsWith("/Media/", StringComparison.OrdinalIgnoreCase) == true
             ? new Uri(BoligoenClient.BaseAddress, link).AbsoluteUri
