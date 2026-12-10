@@ -206,9 +206,23 @@ function offerCard(o, old) {
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${old ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : ''}
       ${timeLimit(o)}
-      ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
-      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` (${fromNow(o.availableFrom)})` : ''}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${!old && STATE[o.state] ? ' · ' + STATE[o.state] : ''}${o.priority ? `<br>Din plads på ventelisten: <b>nr. ${o.priority}</b>` : ''}</div></div>
-        <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
+      <div class="facts">
+        <section><h4>Tilbuddet</h4><dl>
+          <dt>Tilbud</dt><dd>${esc(fmtDay(o.offerDate) || '–')}${!old && STATE[o.state] ? ' · ' + STATE[o.state] : ''}</dd>
+          <dt>Ledig</dt><dd>${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` <span class="d">(${fromNow(o.availableFrom)})</span>` : ''}</dd>
+          <dt>Svarfrist</dt><dd class="${!old && days !== null && days <= 2 ? 'soon' : ''}">${o.answerBy ? esc(fmtDay(o.answerBy) + (/T(\d\d:\d\d)/.exec(o.answerBy)?.[1] ? ' kl. ' + /T(\d\d:\d\d)/.exec(o.answerBy)[1] : '')) : '–'}${due && days >= 0 ? ` <span class="d">(om ${days} ${days === 1 ? 'dag' : 'dage'})</span>` : ''}</dd>
+          <dt>Din plads</dt><dd>${o.priority ? `<b>nr. ${o.priority}</b>` : '–'}</dd>
+        </dl></section>
+        <section><h4>Boligen</h4><dl>
+          <dt>Bolignummer</dt><dd>${esc(o.key.replaceAll('_', '-'))}</dd>
+          <dt>Antal rum</dt><dd>${o.rooms}</dd>
+          <dt>Areal</dt><dd>${o.sqm} m²</dd>
+          <dt>Husleje ekskl. forbrug</dt><dd>${kr(o.rentNet)}/md.</dd>
+          ${o.rentNotified ? `<dt>Varslet husleje ekskl. forbrug</dt><dd class="soon">${kr(o.rentNotified)}/md.</dd>` : ''}
+          <dt>Husleje i alt</dt><dd><b>${kr(o.rentTotal)}/md.</b></dd>
+          <dt>Depositum</dt><dd>${kr(o.deposit)}</dd>
+        </dl></section>
+      </div>
       <div class="links">${site(o.floorPlan) ? `<a class="plan" href="${esc(o.floorPlan)}" target="_blank" rel="noopener">Plantegning</a>` : ''}
         ${site(o.offerPdf) ? `<a class="plan" href="${esc(o.offerPdf)}" target="_blank" rel="noopener">Tilbud (PDF)</a>` : ''}
         <a href="https://boligoen.dk/min-side/boligtilbud/" target="_blank" rel="noopener">${old ? 'Se på boligøen.dk' : 'Se og besvar på boligøen.dk'}</a>

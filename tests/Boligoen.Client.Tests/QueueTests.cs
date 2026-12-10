@@ -165,3 +165,18 @@ public class OfferPdfAnalyzerTests
         Assert.Equal(73, (r with { LatestMoveOut = null }).Days);
     }
 }
+
+public class NotifiedRentTests
+{
+    private static OfferTenancy T(decimal net, decimal? tenth) => new(2, 60, 0, net, null,
+        Enumerable.Range(1, 10).Select(i => new RentLine("x", i, 0m)).Concat(tenth is { } v ? [new RentLine("x", 11, v)] : []).ToList());
+
+    [Fact]
+    public void Notified_rent_is_the_eleventh_line_when_positive_and_different()
+    {
+        Assert.Equal(6100m, Listings.Notified(T(6000m, 6100m)));
+        Assert.Null(Listings.Notified(T(6000m, 6000m)));
+        Assert.Null(Listings.Notified(T(6000m, 0m)));
+        Assert.Null(Listings.Notified(T(6000m, null)));
+    }
+}
