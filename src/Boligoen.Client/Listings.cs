@@ -62,6 +62,9 @@ public sealed record OfferItem(
 {
     /// <summary>The member said no: shown under "Tidligere tilbud" instead of the current offers.</summary>
     public bool Declined => string.Equals(Answer?.Trim(), "Nej", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The member said yes: shown under "Accepterede tilbud".</summary>
+    public bool Accepted => string.Equals(Answer?.Trim(), "Ja", StringComparison.OrdinalIgnoreCase);
 }
 
 public static partial class Listings

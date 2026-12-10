@@ -7,7 +7,7 @@ const pd = s => { const m = /^(\d\d)-(\d\d)-(\d{4})$/.exec(s || ''); return m ? 
 const KIND = { ledig: ['Ledig', '#16865a'], tidsbegr: ['Tidsbegrænset', '#d98a00'], short: ['Kort ventetid', '#6a5acd'] };
 
 let me = null; // logged-in member, or null when browsing anonymously
-let rows = [], short = [], waitlist = [], offers = [], past = [], deps = [], sel = null, selOffer = null, tab = 'list';
+let rows = [], short = [], waitlist = [], offers = [], past = [], accepted = [], deps = [], sel = null, selOffer = null, tab = 'list';
 const open = new Set(); // department cards the user has unfolded
 const tl = new Map(); // offer key -> { busy } | { r } | { err }: what the offer letter says about a time limit
 const shown = new Set(); // offers whose Street View / photo the user has unfolded
@@ -45,8 +45,10 @@ function setUser(who, expired) {
 
 function init(d) {
   rows = d.listings; short = d.shortWait; waitlist = d.waitlist || []; const all = d.offers || [];
-  offers = all.filter(o => !o.declined);
-  past = all.filter(o => o.declined).sort((a, b) => (b.offerDate || '').localeCompare(a.offerDate || '')); // newest first
+  const newest = (a, b) => (b.offerDate || '').localeCompare(a.offerDate || '');
+  offers = all.filter(o => !o.declined && !o.accepted);
+  past = all.filter(o => o.declined).sort(newest);
+  accepted = all.filter(o => o.accepted).sort(newest);
   renderWaitlist(); renderOffers();
   const t = new Date(d.updated).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' });
   $('sub').textContent = `${d.departmentsSearched} afdelinger søgt på boligøen.dk, opdateret ${t}`;
@@ -160,12 +162,14 @@ const fromNow = s => {
 function renderOffers() {
   $('offCount').textContent = offers.length ? `(${offers.length})` : '';
   $('pastCount').textContent = past.length ? `(${past.length})` : '';
+  $('accCount').textContent = accepted.length ? `(${accepted.length})` : '';
   if (!me) {
     const msg = '<div class="empty"><a href="login.html">Log ind</a> med dit boligøen.dk-login for at se dine boligtilbud.</div>';
-    $('offers').innerHTML = $('past').innerHTML = msg; return;
+    $('offers').innerHTML = $('past').innerHTML = $('accepted').innerHTML = msg; return;
   }
   $('offers').innerHTML = offers.length ? offers.map(o => offerCard(o, false)).join('') : '<div class="empty">Du har ingen aktuelle boligtilbud.</div>';
   $('past').innerHTML = past.length ? past.map(o => offerCard(o, true)).join('') : '<div class="empty">Du har ingen tidligere tilbud.</div>';
+  $('accepted').innerHTML = accepted.length ? accepted.map(o => offerCard(o, true)).join('') : '<div class="empty">Du har ikke sagt ja til nogen tilbud.</div>';
 }
 
 // Result of reading the offer letter (PDF) with Claude: is the lease time-limited, and for how long.
@@ -191,7 +195,7 @@ async function checkTimeLimit(k) {
 
 const site = u => /^https:\/\/([a-z0-9-]+\.)*boligoen\.dk\//i.test(u || '');
 
-// One offer card. Declined ("Tidligere tilbud") ones get a "Du sagde nej" tag instead of the answer deadline.
+// One offer card. Answered ones (old) get a "Du sagde nej" / "Du sagde ja" tag and no countdown to the deadline.
 function offerCard(o, old) {
   const due = !old && o.answerBy ? new Date(o.answerBy) : null;
   const days = due ? Math.ceil((due - new Date()) / 864e5) : null;
@@ -204,7 +208,7 @@ function offerCard(o, old) {
   return `<article class="card offer${old ? ' old' : ''}${o.key === selOffer ? ' on' : ''}" data-k="${esc(o.departmentKey)}" data-o="${esc(o.key)}">${pic}
       <h3>${esc(o.address)}</h3>
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
-      ${old ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : ''}
+      ${o.declined ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : o.accepted ? '<div class="due"><span class="tag yes">Du sagde ja</span></div>' : ''}
       ${timeLimit(o)}
       <div class="facts">
         <section><h4>Tilbuddet</h4><dl>
@@ -239,11 +243,12 @@ const svLink = o => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoi
 const streetView = o => `<iframe class="photo sv" title="Street View: ${esc(o.street)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen
   src="https://www.google.com/maps/embed?pb=!6m6!1m5!2m2!1d${(+o.lat).toFixed(6)}!2d${(+o.lng).toFixed(6)}!4f0!5f1"></iframe>`;
 
-const TABS = { list: ['tabList', 'list', ''], offers: ['tabOffers', 'offers', '#tilbud'], past: ['tabPast', 'past', '#tidligere-tilbud'] };
+const TABS = { list: ['tabList', 'list', ''], offers: ['tabOffers', 'offers', '#tilbud'], accepted: ['tabAcc', 'accepted', '#accepterede-tilbud'], past: ['tabPast', 'past', '#tidligere-tilbud'] };
 function showTab(t) {
   tab = TABS[t] ? t : 'list';
   for (const [k, [btn, panel]] of Object.entries(TABS)) { $(btn).setAttribute('aria-selected', k === tab); $(panel).hidden = k !== tab; }
   $('wl').hidden = tab !== 'list' || !waitlist.length;
+  $(TABS[tab][0]).scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); // tabs scroll sideways on phones
   try { history.replaceState(null, '', TABS[tab][2] || location.pathname); } catch {}
   renderMap(true);
 }
@@ -287,12 +292,12 @@ function moveSummary(rs) {
   return ds.length <= 3 ? ds.join(', ') : `${ds.slice(0, 2).join(', ')} og ${ds.length - 2} andre`;
 }
 
-// On "Mine tilbud" / "Tidligere tilbud" the map shows those offers, each on its own street address.
+// On the offer tabs the map shows that tab's offers, each on its own street address.
 function renderOfferMap(fit) {
-  const pts = [], old = tab === 'past';
-  (old ? past : offers).filter(o => o.lat && o.lng).forEach(o => {
+  const pts = [], fill = { offers: '#c0392b', accepted: '#16865a', past: '#7f8c8d' }[tab];
+  ({ offers, accepted, past }[tab] || []).filter(o => o.lat && o.lng).forEach(o => {
     const on = o.key === selOffer;
-    L.circleMarker([o.lat, o.lng], { radius: 10, color: on ? '#000' : '#fff', weight: on ? 3 : 1.5, fillColor: old ? '#7f8c8d' : '#c0392b', fillOpacity: .9 })
+    L.circleMarker([o.lat, o.lng], { radius: 10, color: on ? '#000' : '#fff', weight: on ? 3 : 1.5, fillColor: fill, fillOpacity: .9 })
       .bindTooltip(`${esc(o.atAddress ? o.street : o.department)} · ${esc(o.zip)} ${esc(o.city)}<br>${o.rooms} vær., ${o.sqm} m² · ${kr(o.rentTotal)}${o.atAddress ? '' : '<br><i>Afdelingens placering</i>'}`)
       .on('click', () => pickOffer(o.key, true))
       .addTo(layer);
@@ -361,19 +366,21 @@ $('refresh').onclick = () => load(true);
 $('tabList').onclick = () => showTab('list');
 $('tabOffers').onclick = () => showTab('offers');
 $('tabPast').onclick = () => showTab('past');
-for (const id of ['offers', 'past']) $(id).addEventListener('click', e => {
+$('tabAcc').onclick = () => showTab('accepted');
+for (const id of ['offers', 'past', 'accepted']) $(id).addEventListener('click', e => {
   const sv = e.target.closest('button[data-sv]');
   const t = e.target.closest('button[data-tl]');
   if (t) { checkTimeLimit(t.dataset.tl); return; }
   if (sv) { const k = sv.dataset.sv; shown.has(k) ? shown.delete(k) : shown.add(k); renderOffers(); return; }
   const b = e.target.closest('button[data-o]'); if (!b) return;
-  const o = [...offers, ...past].find(x => x.key === b.dataset.o); if (!o) return;
+  const o = [...offers, ...past, ...accepted].find(x => x.key === b.dataset.o); if (!o) return;
   pickOffer(o.key, false);
   map.setView([o.lat, o.lng], 17);
   if (innerWidth <= 820) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 if (location.hash === '#tilbud') showTab('offers');
 else if (location.hash === '#tidligere-tilbud') showTab('past');
+else if (location.hash === '#accepterede-tilbud') showTab('accepted');
 if (matchMedia('(max-width:820px)').matches) $('filtersWrap').open = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 load(false);
