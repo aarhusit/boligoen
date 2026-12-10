@@ -57,7 +57,8 @@ public sealed record OfferItem(
     bool AtAddress = false, // true when Lat/Lng is the address itself, false when it is the department's map point
     string? Answer = null,
     string? OfferPdf = null,
-    int? Priority = null) // the member's place on the waiting list for this offer
+    int? Priority = null, // the member's place on the waiting list for this offer
+    decimal? RentNotified = null) // "Varslet husleje ekskl. forbrug": a coming rent change, when it differs from RentNet
 {
     /// <summary>The member said no: shown under "Tidligere tilbud" instead of the current offers.</summary>
     public bool Declined => string.Equals(Answer?.Trim(), "Nej", StringComparison.OrdinalIgnoreCase);
@@ -121,7 +122,7 @@ public static partial class Listings
             t?.Rooms ?? 0, t?.BbrSqm ?? 0, t?.RentNet ?? 0, total, t?.Deposit ?? 0,
             Day(o.DateAvailable), Day(o.OfferDate), o.AnswerDate, o.OfferState,
             SiteUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng,
-            StreetAddress($"{o.Address} {o.Location}"), Answer: NullIfEmpty(Clean(o.Answer)), OfferPdf: SiteUrl(o.OfferPdfLink), Priority: Number(o.Priority));
+            StreetAddress($"{o.Address} {o.Location}"), Answer: NullIfEmpty(Clean(o.Answer)), OfferPdf: SiteUrl(o.OfferPdfLink), Priority: Number(o.Priority), RentNotified: Notified(t));
     }
 
     /// <summary>"Asser Rigs Vej 12, 3. 3" / "Carl Blochs Vej 35 st. tv" -> "Asser Rigs Vej 12" / "Carl Blochs Vej 35".</summary>
@@ -166,6 +167,10 @@ public static partial class Listings
     }
 
     /// <summary>Absolute boligoen.dk URL for a site-relative /Media/ path; anything else is dropped.</summary>
+    /// <summary>boligoen.dk's own offer page shows Tenancy.Rents[10] (by position) as the notified rent when it is &gt; 0 and differs from RentNet.</summary>
+    public static decimal? Notified(OfferTenancy? t) =>
+        t?.Rents is { Count: > 10 } r && r[10].Value > 0 && r[10].Value != t.RentNet ? r[10].Value : null;
+
     /// <summary>A positive whole number from a JSON number or numeric string; anything else is null.</summary>
     internal static int? Number(System.Text.Json.JsonElement? e) => e switch
     {
