@@ -123,7 +123,8 @@ public sealed record Offer(
     int OfferState,
     OfferTenancy? Tenancy,
     string? Answer = null, // "Nej" once the member has declined; empty while unanswered
-    string? OfferPdfLink = null);
+    string? OfferPdfLink = null,
+    System.Text.Json.JsonElement? Priority = null); // "Din plads på ventelisten"; read loosely so an odd value never hides the offers
 
 public sealed record OfferTenancy(int Rooms, int BbrSqm, decimal Deposit, decimal RentNet, string? ZipCity, IReadOnlyList<RentLine>? Rents);
 

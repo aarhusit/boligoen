@@ -184,7 +184,7 @@ function offerCard(o, old) {
       <div class="meta">${esc(o.department)}${o.company ? ' · ' + esc(o.company) : ''} · ${esc(o.zip)} ${esc(o.city)}</div>
       ${old ? '<div class="due"><span class="tag no">Du sagde nej</span></div>' : ''}
       ${due ? `<div class="due${days !== null && days <= 2 ? ' soon' : ''}">Svarfrist ${due.toLocaleString('da-DK', { dateStyle: 'medium', timeStyle: 'short' })}${days !== null && days >= 0 ? ` (om ${days} ${days === 1 ? 'dag' : 'dage'})` : ''}</div>` : ''}
-      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` (${fromNow(o.availableFrom)})` : ''}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${!old && STATE[o.state] ? ' · ' + STATE[o.state] : ''}</div></div>
+      <div class="ten"><div>${o.rooms} vær., ${o.sqm} m²<div class="d">Ledig fra ${esc(fmtDay(o.availableFrom) || 'ukendt')}${o.availableFrom ? ` (${fromNow(o.availableFrom)})` : ''}<br>Tilbudt ${esc(fmtDay(o.offerDate))}${!old && STATE[o.state] ? ' · ' + STATE[o.state] : ''}${o.priority ? `<br>Din plads på ventelisten: <b>nr. ${o.priority}</b>` : ''}</div></div>
         <div class="p">${kr(o.rentTotal)}<div class="d">husleje ${kr(o.rentNet)}<br>dep. ${kr(o.deposit)}</div></div></div>
       <div class="links">${site(o.floorPlan) ? `<a class="plan" href="${esc(o.floorPlan)}" target="_blank" rel="noopener">Plantegning</a>` : ''}
         ${site(o.offerPdf) ? `<a class="plan" href="${esc(o.offerPdf)}" target="_blank" rel="noopener">Tilbud (PDF)</a>` : ''}

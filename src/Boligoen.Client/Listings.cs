@@ -56,7 +56,8 @@ public sealed record OfferItem(
     string Street, // street + house number without floor/door, e.g. "Asser Rigs Vej 12"; what gets geocoded
     bool AtAddress = false, // true when Lat/Lng is the address itself, false when it is the department's map point
     string? Answer = null,
-    string? OfferPdf = null)
+    string? OfferPdf = null,
+    int? Priority = null) // the member's place on the waiting list for this offer
 {
     /// <summary>The member said no: shown under "Tidligere tilbud" instead of the current offers.</summary>
     public bool Declined => string.Equals(Answer?.Trim(), "Nej", StringComparison.OrdinalIgnoreCase);
@@ -120,7 +121,7 @@ public static partial class Listings
             t?.Rooms ?? 0, t?.BbrSqm ?? 0, t?.RentNet ?? 0, total, t?.Deposit ?? 0,
             Day(o.DateAvailable), Day(o.OfferDate), o.AnswerDate, o.OfferState,
             SiteUrl(o.TenancyFloorPlan), d is null ? null : ImageUrl(d), d?.MapData?.Lat, d?.MapData?.Lng,
-            StreetAddress($"{o.Address} {o.Location}"), Answer: NullIfEmpty(Clean(o.Answer)), OfferPdf: SiteUrl(o.OfferPdfLink));
+            StreetAddress($"{o.Address} {o.Location}"), Answer: NullIfEmpty(Clean(o.Answer)), OfferPdf: SiteUrl(o.OfferPdfLink), Priority: Number(o.Priority));
     }
 
     /// <summary>"Asser Rigs Vej 12, 3. 3" / "Carl Blochs Vej 35 st. tv" -> "Asser Rigs Vej 12" / "Carl Blochs Vej 35".</summary>
@@ -165,6 +166,14 @@ public static partial class Listings
     }
 
     /// <summary>Absolute boligoen.dk URL for a site-relative /Media/ path; anything else is dropped.</summary>
+    /// <summary>A positive whole number from a JSON number or numeric string; anything else is null.</summary>
+    internal static int? Number(System.Text.Json.JsonElement? e) => e switch
+    {
+        { ValueKind: System.Text.Json.JsonValueKind.Number } n when n.TryGetInt32(out var i) && i > 0 => i,
+        { ValueKind: System.Text.Json.JsonValueKind.String } s when int.TryParse(s.GetString(), out var i) && i > 0 => i,
+        _ => null,
+    };
+
     /// <summary>A link on boligoen.dk, made absolute: site-relative "/..." or an absolute https://boligoen.dk/ URL; anything else is dropped.</summary>
     internal static string? SiteUrl(string? link)
     {
